@@ -7,9 +7,13 @@ import {
   submitProblem,
   runSampleProblem,
   getProblemExplanation,
+  provisionPracticeDjangoWorkspace,
+  resetPracticeDjangoWorkspace,
   type ApiProblem,
   type TestCaseResult,
 } from "../api/practice"
+import type { CodeRunResponse, ProblemSubmitResponse } from "../api/codingAssessments"
+import AssessmentCodeLabWorkspace from "../components/codelab/AssessmentCodeLabWorkspace"
 import CodeEditor from "../components/CodeEditor"
 import CodeBlock from "../components/CodeBlock"
 import { TechIcon } from "../components/TechIcons"
@@ -197,14 +201,22 @@ export default function Practice() {
   const [testDuration, setTestDuration] = useState<number>(0)
   const [activeTab, setActiveTab] = useState("Description")
   const [activeProblem, setActiveProblem] = useState<ApiProblem | null>(null)
+  const [djangoWorkspaceId, setDjangoWorkspaceId] = useState<string>("")
+  const [djangoLockedPaths, setDjangoLockedPaths] = useState<string[]>([])
+  const [djangoWorkspaceLoading, setDjangoWorkspaceLoading] = useState(false)
+  const [djangoRunOutcome, setDjangoRunOutcome] = useState<CodeRunResponse | null>(null)
+  const [djangoSubmitOutcome, setDjangoSubmitOutcome] = useState<ProblemSubmitResponse | null>(null)
+  const [djangoExecError, setDjangoExecError] = useState<string | null>(null)
+  const [submittingSolution, setSubmittingSolution] = useState(false)
 
   const filtered = codingProblems.filter((p: any) => {
     const matchDiff = selectedDiff === "All" || p.difficulty === selectedDiff
     const matchTopic = selectedTopic === "All" || p.topics.includes(selectedTopic)
     const matchCat =
       selectedCategory === "All" ||
-      (selectedCategory === "Backend Debugging" && (p.question_type === "debugging" || p.category === "Backend Debugging")) ||
-      (selectedCategory === "DSA" && (p.question_type === "algorithmic" || p.category !== "Backend Debugging")) ||
+      (selectedCategory === "Backend Debugging" &&
+        (p.question_type === "debugging" || p.question_type === "django_debug" || p.category === "Backend Debugging")) ||
+      (selectedCategory === "DSA" && (p.question_type === "algorithmic" || (p.category !== "Backend Debugging" && p.question_type !== "django_debug"))) ||
       p.category === selectedCategory
     return matchDiff && matchTopic && matchCat
   })
@@ -236,12 +248,92 @@ export default function Practice() {
     setOverallVerdict(null)
     setTestResults([])
     setOutput("")
+    setDjangoWorkspaceId("")
+    setDjangoLockedPaths([])
+    setDjangoRunOutcome(null)
+    setDjangoSubmitOutcome(null)
+    setDjangoExecError(null)
     try {
       const problem = await getProblem(String(problemId))
       setActiveProblem(problem)
       setCode(problem.starter_codes?.[practiceLang] || "")
+      if (problem.question_type === "django_debug") {
+        setDjangoLockedPaths(problem.locked_files || [])
+        if (isAuthenticated) {
+          setDjangoWorkspaceLoading(true)
+          try {
+            const ws = await provisionPracticeDjangoWorkspace(problem.problem_id)
+            setDjangoWorkspaceId(ws.codelab_project_id || "")
+            if (Array.isArray(ws.locked_paths)) setDjangoLockedPaths(ws.locked_paths)
+          } catch (err: any) {
+            setDjangoExecError(err?.response?.data?.message || err.message || "Failed to initialize Django workspace.")
+          } finally {
+            setDjangoWorkspaceLoading(false)
+          }
+        }
+      }
     } catch {
       setOutput("Problem details could not be loaded from the API.")
+    }
+  }
+
+  const runDjangoTests = async (filesOverride?: Record<string, string>) => {
+    if (!activeProblem) return
+    setRunning(true)
+    setDjangoExecError(null)
+    try {
+      const res = await runSampleProblem({
+        problem_id: activeProblem.problem_id,
+        language: "django",
+        files: filesOverride,
+      })
+      setDjangoRunOutcome(res as unknown as CodeRunResponse)
+    } catch (err: any) {
+      setDjangoExecError(err?.response?.data?.message || err.message || "Failed to run Django tests.")
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const submitDjangoSolution = async (filesOverride?: Record<string, string>) => {
+    if (!activeProblem) return
+    if (!isAuthenticated || !user?.user_id) {
+      setDjangoExecError("Please sign in before submitting solutions.")
+      void login(window.location.pathname)
+      return
+    }
+    setSubmittingSolution(true)
+    setDjangoExecError(null)
+    try {
+      const res = await submitProblem({
+        user_id: user.user_id,
+        problem_id: activeProblem.problem_id,
+        language: "django",
+        files: filesOverride,
+      })
+      setDjangoSubmitOutcome(res as unknown as ProblemSubmitResponse)
+      setSubmitted(res?.verdict === "Accepted" || res?.result?.verdict === "Accepted")
+      refresh()
+    } catch (err: any) {
+      setDjangoExecError(err?.response?.data?.message || err.message || "Django submission failed.")
+    } finally {
+      setSubmittingSolution(false)
+    }
+  }
+
+  const resetDjangoWorkspace = async () => {
+    if (!activeProblem || !isAuthenticated) return
+    setDjangoWorkspaceLoading(true)
+    setDjangoExecError(null)
+    try {
+      const ws = await resetPracticeDjangoWorkspace(activeProblem.problem_id)
+      setDjangoWorkspaceId(ws.codelab_project_id || "")
+      setDjangoRunOutcome(null)
+      setDjangoSubmitOutcome(null)
+    } catch (err: any) {
+      setDjangoExecError(err?.response?.data?.message || err.message || "Failed to reset Django workspace.")
+    } finally {
+      setDjangoWorkspaceLoading(false)
     }
   }
 
@@ -635,6 +727,48 @@ export default function Practice() {
           </div>
 
           {/* Code Editor Panel (Right) */}
+          {activeProblem?.question_type === "django_debug" ? (
+            <div className="flex-1 flex flex-col bg-slate-950 overflow-hidden">
+              {!isAuthenticated ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-300 gap-4">
+                  <Lock className="w-10 h-10 text-indigo-400" />
+                  <div>
+                    <h3 className="text-base font-bold text-white">Sign in to launch the Django Project Workspace</h3>
+                    <p className="text-xs text-slate-400 mt-1 max-w-md">
+                      This problem runs an isolated multi-file Django project with Monaco Editor, live preview server, and <code>manage.py test</code> grading.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => void login(window.location.pathname)}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold"
+                  >
+                    Sign In to Continue
+                  </button>
+                </div>
+              ) : djangoWorkspaceLoading || !djangoWorkspaceId ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+                  <span className="text-sm">Provisioning isolated Django CodeLab workspace...</span>
+                  {djangoExecError && <span className="text-xs text-red-400 mt-1">{djangoExecError}</span>}
+                </div>
+              ) : (
+                <AssessmentCodeLabWorkspace
+                  projectId={djangoWorkspaceId}
+                  projectTitle={activeProblem.title}
+                  lockedPaths={djangoLockedPaths}
+                  starterFiles={activeProblem.project_files || {}}
+                  runningTests={running}
+                  submittingSolution={submittingSolution}
+                  runOutcome={djangoRunOutcome}
+                  submitOutcome={djangoSubmitOutcome}
+                  execError={djangoExecError}
+                  onRunTests={runDjangoTests}
+                  onSubmitSolution={submitDjangoSolution}
+                  onResetWorkspace={resetDjangoWorkspace}
+                />
+              )}
+            </div>
+          ) : (
           <div className="flex-1 flex flex-col bg-slate-950 overflow-hidden">
             {/* Editor Top Bar with Language Selector */}
             <div className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800">
@@ -830,6 +964,7 @@ export default function Practice() {
             )}
 
           </div>
+          )}
         </div>
       </div>
     )

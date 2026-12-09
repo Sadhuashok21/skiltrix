@@ -18,7 +18,7 @@ export interface ApiProblem {
   title: string
   slug: string
   difficulty: "Easy" | "Medium" | "Hard"
-  question_type?: "algorithmic" | "debugging" | "sql"
+  question_type?: "algorithmic" | "debugging" | "django_debug" | "sql"
   category?: string
   topics: string[] | string
   acceptance_rate: number | string
@@ -36,6 +36,8 @@ export interface ApiProblem {
   time_limit_seconds?: number
   memory_limit_mb?: number
   starter_codes?: Record<string, string>
+  project_files?: Record<string, string>
+  locked_files?: string[]
   hints?: string[]
   sample_test_cases?: ApiTestCase[]
   has_solution?: boolean
@@ -295,8 +297,9 @@ export const getProblem = async (id: string) => {
 export const runSampleProblem = async (data: {
   problem_id: string
   language: string
-  code: string
-}): Promise<RunSampleResponse> => {
+  code?: string
+  files?: Record<string, string>
+}): Promise<RunSampleResponse & Record<string, any>> => {
   const response = await api.post("/actions/run-sample-code/", data)
   return response.data
 }
@@ -305,10 +308,29 @@ export const submitProblem = async (data: {
   user_id: string
   problem_id: string
   language: string
-  code: string
-}): Promise<SubmissionResponse> => {
+  code?: string
+  files?: Record<string, string>
+}): Promise<SubmissionResponse & Record<string, any>> => {
   const response = await api.post("/actions/submit-code/", data)
   return response.data
+}
+
+export const provisionPracticeDjangoWorkspace = async (problemId: string): Promise<{
+  status: boolean
+  codelab_project_id: string
+  locked_paths: string[]
+}> => {
+  const { data } = await api.post(`/problems/${encodeURIComponent(problemId)}/codelab-workspace/`)
+  return data
+}
+
+export const resetPracticeDjangoWorkspace = async (problemId: string): Promise<{
+  status: boolean
+  codelab_project_id: string
+  locked_paths: string[]
+}> => {
+  const { data } = await api.post(`/problems/${encodeURIComponent(problemId)}/codelab-reset/`)
+  return data
 }
 
 export const getProblemExplanation = async (problemId: string) => {
