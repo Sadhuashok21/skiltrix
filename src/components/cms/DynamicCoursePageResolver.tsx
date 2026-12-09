@@ -16,11 +16,22 @@ import {
   Home
 } from 'lucide-react';
 import Layout from '../Layout';
+import CoursePageShell from './CoursePageShell';
 import { getStImageUrl } from '../../utils/cdn';
 
 // Vite dynamic glob import of all generated course pages
 // E.g. /src/generated-courses/c-programming/variables/index.tsx
 const pageModules = import.meta.glob('/src/generated-courses/**/index.tsx');
+
+interface LinkedVideoItem {
+  video_id: string;
+  title: string;
+  description?: string;
+  duration?: string;
+  views?: number;
+  likes?: number;
+  image_url?: string;
+}
 
 interface SyllabusNode {
   page_id: string;
@@ -54,7 +65,15 @@ export const DynamicCoursePageResolver: React.FC = () => {
   const [isCourseOverview, setIsCourseOverview] = useState(false);
   const [courseInfo, setCourseInfo] = useState<CourseOverviewData | null>(null);
   const [syllabusTree, setSyllabusTree] = useState<SyllabusNode[]>([]);
+  const [linkedVideos, setLinkedVideos] = useState<LinkedVideoItem[]>([]);
   const [syllabusSearch, setSyllabusSearch] = useState('');
+  const [livePage, setLivePage] = useState<{
+    title: string;
+    courseTitle?: string;
+    seoDescription?: string;
+    contentHtml: string;
+    customCss?: string;
+  } | null>(null);
 
   // Normalize current path, e.g. /courses/c-programming/variables/
   const normalizedPath = useMemo(() => {
@@ -70,6 +89,8 @@ export const DynamicCoursePageResolver: React.FC = () => {
     setLoading(true);
     setError(null);
     setIsCourseOverview(false);
+    setLivePage(null);
+    setComponent(null);
 
     const prefix = '/courses/';
     if (!normalizedPath.startsWith(prefix)) {
@@ -90,22 +111,30 @@ export const DynamicCoursePageResolver: React.FC = () => {
       return normalizedKey === targetGlob1 || normalizedKey === targetGlob2;
     });
 
-    if (matchedKey) {
-      const loader = pageModules[matchedKey];
-      loader()
-        .then((mod: any) => {
-          if (!isMounted) return;
-          const ResolvedComp = mod.default || mod.CoursePage || mod;
-          setComponent(() => ResolvedComp);
-          setLoading(false);
-        })
-        .catch((err) => {
-          console.error('Failed to load generated course component:', err);
-          if (!isMounted) return;
-          setError('Failed to load course page component.');
-          setLoading(false);
-        });
-    } else if (isRootCourseRequest && courseSlug) {
+    const loadStaticFallback = () => {
+      if (matchedKey) {
+        const loader = pageModules[matchedKey];
+        loader()
+          .then((mod: any) => {
+            if (!isMounted) return;
+            const ResolvedComp = mod.default || mod.CoursePage || mod;
+            setComponent(() => ResolvedComp);
+            setLoading(false);
+          })
+          .catch((err) => {
+            console.error('Failed to load generated course component:', err);
+            if (!isMounted) return;
+            setError('Failed to load course page component.');
+            setLoading(false);
+          });
+      } else {
+        setComponent(null);
+        setError('Page not found or currently in draft status.');
+        setLoading(false);
+      }
+    };
+
+    if (isRootCourseRequest && courseSlug) {
       // It's the course root, e.g. /courses/c-programming/
       // Automatically load the full course syllabus!
       const apiBase = import.meta.env.VITE_API_URL || '';
@@ -119,6 +148,7 @@ export const DynamicCoursePageResolver: React.FC = () => {
           if (data.course) {
             setCourseInfo(data.course);
             setSyllabusTree(data.tree || []);
+            setLinkedVideos(Array.isArray(data.videos) ? data.videos : []);
             setIsCourseOverview(true);
             setLoading(false);
           } else {
@@ -132,11 +162,53 @@ export const DynamicCoursePageResolver: React.FC = () => {
           setError('Course not found or syllabus unpublished.');
           setLoading(false);
         });
+    } else if (courseSlug) {
+      // Subpage: fetch live CMS page first so Admin edits appear immediately, then fall back to compiled TSX
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      const findNodeByPath = (nodes: SyllabusNode[]): SyllabusNode | null => {
+        for (const n of nodes) {
+          const p = (n.url_path || '').toLowerCase().trim();
+          const norm = p.endsWith('/') ? p : `${p}/`;
+          if (norm === normalizedPath) return n;
+          if (n.children && n.children.length > 0) {
+            const child = findNodeByPath(n.children);
+            if (child) return child;
+          }
+        }
+        return null;
+      };
+
+      fetch(`${apiBase}/api/cms/navigation/${courseSlug}/`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(async (navData) => {
+          if (!isMounted) return;
+          const matchedNode = navData?.tree ? findNodeByPath(navData.tree) : null;
+          if (matchedNode?.page_id) {
+            const pageRes = await fetch(`${apiBase}/api/cms/pages/${matchedNode.page_id}/`);
+            if (pageRes.ok) {
+              const pageData = await pageRes.json();
+              const p = pageData?.page || pageData;
+              if (p && p.content_html && p.status === 'published') {
+                if (!isMounted) return;
+                setLivePage({
+                  title: p.title || matchedNode.title,
+                  courseTitle: navData?.course?.title,
+                  seoDescription: p.seo_description || '',
+                  contentHtml: p.content_html,
+                  customCss: p.custom_css || '',
+                });
+                setLoading(false);
+                return;
+              }
+            }
+          }
+          loadStaticFallback();
+        })
+        .catch(() => {
+          loadStaticFallback();
+        });
     } else {
-      // Missing subpage
-      setComponent(null);
-      setError('Page not found or currently in draft status.');
-      setLoading(false);
+      loadStaticFallback();
     }
 
     return () => {
@@ -242,6 +314,65 @@ export const DynamicCoursePageResolver: React.FC = () => {
               )}
             </div>
 
+            {/* Linked Video Lectures Section */}
+            {linkedVideos.length > 0 && (
+              <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm dark:backdrop-blur mb-8">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 pb-4 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      <PlayCircle size={20} className="text-indigo-600 dark:text-indigo-400" />
+                      Video Lectures ({linkedVideos.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Watch hands-on video walkthroughs paired with this course&apos;s theory curriculum.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {linkedVideos.map((v, idx) => (
+                    <Link
+                      key={v.video_id}
+                      to={`/videos?video_id=${encodeURIComponent(v.video_id)}`}
+                      className="group flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:shadow-md transition-all"
+                    >
+                      <div className="relative h-32 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        {getStImageUrl(v.image_url) ? (
+                          <img
+                            src={getStImageUrl(v.image_url)}
+                            alt={v.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-500/20 to-purple-500/20">
+                            <PlayCircle size={36} className="text-indigo-500 dark:text-indigo-400 opacity-85" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-slate-950/25 group-hover:bg-slate-950/10 transition-colors flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-indigo-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                            <PlayCircle size={22} />
+                          </div>
+                        </div>
+                        {v.duration && (
+                          <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-950/80 text-white">
+                            {v.duration}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3.5 flex-1 flex flex-col justify-between">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 line-clamp-2">
+                          {idx + 1}. {v.title}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                          <span>{(v.views || 0).toLocaleString()} views</span>
+                          <span className="text-indigo-600 dark:text-indigo-400 font-semibold">Watch Video &rarr;</span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Syllabus Section */}
             <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm dark:backdrop-blur">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -330,6 +461,23 @@ export const DynamicCoursePageResolver: React.FC = () => {
           </div>
         </div>
       </Layout>
+    );
+  }
+
+  if (livePage) {
+    return (
+      <CoursePageShell
+        courseSlug={courseSlug}
+        courseTitle={livePage.courseTitle}
+        pageTitle={livePage.title}
+        seoDescription={livePage.seoDescription}
+      >
+        {livePage.customCss ? <style>{livePage.customCss}</style> : null}
+        <div
+          className="generated-content"
+          dangerouslySetInnerHTML={{ __html: livePage.contentHtml }}
+        />
+      </CoursePageShell>
     );
   }
 

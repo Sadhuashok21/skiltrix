@@ -71,6 +71,8 @@ export default function Courses() {
               price: 0,
               icon: c.icon || "code",
               page_count: c.pages_count || 1,
+              linked_course_id: c.linked_course_id || "",
+              videos_count: typeof c.videos_count === "number" ? c.videos_count : 0,
             }))
           setCmsCourses(mapped)
         }
@@ -86,7 +88,12 @@ export default function Courses() {
   const enrolledCourseIds = new Set(
     enrollments.map((item) => item?.course?.course_id).filter(Boolean)
   )
-  const mappedApiCourses = apiCourses.map((course) => mapCourse(course, progressByCourse.get(course.course_id) ?? 0))
+  const linkedCmsCourseIds = new Set(
+    cmsCourses.map((c: any) => c.linked_course_id).filter(Boolean)
+  )
+  const mappedApiCourses = apiCourses
+    .filter((course) => !linkedCmsCourseIds.has(course.course_id))
+    .map((course) => mapCourse(course, progressByCourse.get(course.course_id) ?? 0))
   const courses = [...cmsCourses, ...mappedApiCourses]
   const loading = apiLoading && cmsCourses.length === 0
   const technologies = [...new Set(courses.map((course) => course.technology))].map((name) => ({ name, icon: name.toLowerCase(), color: "bg-indigo-50 text-indigo-700" }))
@@ -266,8 +273,11 @@ export default function Courses() {
               enrolledCourseIds.has(course.id) ||
               (course.course_id ? enrolledCourseIds.has(course.course_id) : false)
             const lessonCount = Number(course.lessons) || 0
+            const videosCount = Number(course.videos_count) || 0
             const lessonLabel = course.isCms
-              ? `${lessonCount} ${lessonCount === 1 ? "topic" : "topics"}`
+              ? videosCount > 0
+                ? `${lessonCount} ${lessonCount === 1 ? "topic" : "topics"} • ${videosCount} ${videosCount === 1 ? "video" : "videos"}`
+                : `${lessonCount} ${lessonCount === 1 ? "topic" : "topics"}`
               : `${lessonCount} ${lessonCount === 1 ? "lesson" : "lessons"}`
             const studentCount = Number(course.students) || 0
             const learnerLabel =
@@ -298,7 +308,7 @@ export default function Courses() {
                     <DifficultyBadge level={course.difficulty} />
                     {course.isCms && (
                       <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-600/95 text-white shadow-sm">
-                        Curated Syllabus
+                        {videosCount > 0 ? "Videos + Theory" : "Curated Syllabus"}
                       </span>
                     )}
                   </div>

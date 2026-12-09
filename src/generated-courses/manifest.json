@@ -1,23 +1,4 @@
 {
-  "courses/cyber-security/as": {
-    "pageId": "8845da66-f0f8-",
-    "courseId": "f332aa5c-908",
-    "courseSlug": "cyber-security",
-    "courseTitle": "Cyber Security",
-    "title": "as",
-    "slug": "as",
-    "urlPath": "/courses/cyber-security/as/",
-    "filePath": "skiltrix\\src\\generated-courses\\cyber-security\\as\\index.tsx",
-    "order": 1,
-    "parentId": null,
-    "prev": null,
-    "next": null,
-    "seo": {
-      "title": "as - Cyber Security",
-      "description": ""
-    },
-    "video": null
-  },
   "courses/cyber-security/linux-commands": {
     "pageId": "125d0a47-4b81-",
     "courseId": "f332aa5c-908",
@@ -27,7 +8,7 @@
     "slug": "linux-commands",
     "urlPath": "/courses/cyber-security/linux-commands/",
     "filePath": "skiltrix\\src\\generated-courses\\cyber-security\\linux-commands\\index.tsx",
-    "order": 1,
+    "order": 0,
     "parentId": null,
     "prev": null,
     "next": null,
@@ -50,7 +31,7 @@
     "parentId": null,
     "prev": {
       "title": "as",
-      "path": "/courses/cyber-security/as/"
+      "path": "/courses/cyber-security/commands/as/"
     },
     "next": {
       "title": "Linux Commands",
@@ -58,6 +39,25 @@
     },
     "seo": {
       "title": "Commands - Cyber Security",
+      "description": ""
+    },
+    "video": null
+  },
+  "courses/cyber-security/commands/as": {
+    "pageId": "8845da66-f0f8-",
+    "courseId": "f332aa5c-908",
+    "courseSlug": "cyber-security",
+    "courseTitle": "Cyber Security",
+    "title": "as",
+    "slug": "as",
+    "urlPath": "/courses/cyber-security/commands/as/",
+    "filePath": "skiltrix\\src\\generated-courses\\cyber-security\\commands\\as\\index.tsx",
+    "order": 2,
+    "parentId": "d15a3081-bafa-",
+    "prev": null,
+    "next": null,
+    "seo": {
+      "title": "as - Cyber Security",
       "description": ""
     },
     "video": null

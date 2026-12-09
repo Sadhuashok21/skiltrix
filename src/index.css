@@ -621,3 +621,110 @@ html.dark .cms-page-body .generated-content :where(p, li):not(.cms-code-block *)
   border-radius: 6px;
   cursor: pointer;
 }
+
+/* Aptos Font, Proper List Rendering (ul/ol/li), and Auto Code Syntax Highlighting */
+.cms-page-body {
+  font-family: 'Aptos', 'Aptos Display', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.cms-page-body ul {
+  list-style-type: disc !important;
+  list-style-position: outside !important;
+  padding-left: 1.65rem !important;
+  margin: 0.9rem 0 !important;
+}
+
+.cms-page-body ol {
+  list-style-type: decimal !important;
+  list-style-position: outside !important;
+  padding-left: 1.65rem !important;
+  margin: 0.9rem 0 !important;
+}
+
+.cms-page-body ul ul {
+  list-style-type: circle !important;
+  margin: 0.35rem 0 !important;
+}
+
+.cms-page-body ol ol {
+  list-style-type: lower-alpha !important;
+  margin: 0.35rem 0 !important;
+}
+
+.cms-page-body li {
+  display: list-item !important;
+  margin: 0.35rem 0 !important;
+  line-height: 1.75;
+}
+
+.cms-page-body pre:not(.cms-code-block pre) {
+  background: #0d1117 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 10px !important;
+  padding: 1rem 1.25rem !important;
+  overflow-x: auto !important;
+  margin: 1.25rem 0 !important;
+  font-family: 'Aptos Mono', 'Fira Code', 'JetBrains Mono', Consolas, monospace !important;
+  font-size: 0.875rem !important;
+  line-height: 1.65 !important;
+}
+
+.cms-page-body pre code {
+  background: transparent !important;
+  padding: 0 !important;
+  font-family: 'Aptos Mono', 'Fira Code', 'JetBrains Mono', Consolas, monospace !important;
+}
+
+/* Explicit Prism Syntax Token Colors inside CMS pages */
+.cms-page-body pre code .token.comment,
+.cms-page-body pre code .token.prolog,
+.cms-page-body pre code .token.doctype,
+.cms-page-body pre code .token.cdata { color: #6a9955 !important; font-style: italic; }
+.cms-page-body pre code .token.punctuation { color: #94a3b8 !important; }
+.cms-page-body pre code .token.property,
+.cms-page-body pre code .token.tag,
+.cms-page-body pre code .token.boolean,
+.cms-page-body pre code .token.number,
+.cms-page-body pre code .token.constant,
+.cms-page-body pre code .token.symbol,
+.cms-page-body pre code .token.deleted { color: #f97316 !important; }
+.cms-page-body pre code .token.selector,
+.cms-page-body pre code .token.attr-name,
+.cms-page-body pre code .token.string,
+.cms-page-body pre code .token.char,
+.cms-page-body pre code .token.builtin,
+.cms-page-body pre code .token.inserted { color: #4ade80 !important; }
+.cms-page-body pre code .token.operator,
+.cms-page-body pre code .token.entity,
+.cms-page-body pre code .token.url { color: #38bdf8 !important; }
+.cms-page-body pre code .token.atrule,
+.cms-page-body pre code .token.attr-value,
+.cms-page-body pre code .token.keyword { color: #c084fc !important; font-weight: 600; }
+.cms-page-body pre code .token.function,
+.cms-page-body pre code .token.class-name { color: #60a5fa !important; }
+.cms-page-body .cms-code-block .code-body {
+  max-height: 480px;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #060b16;
+}
+
+.cms-page-body .cms-code-block .code-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.cms-page-body .cms-code-block .code-body::-webkit-scrollbar-track {
+  background: #060b16;
+}
+
+.cms-page-body .cms-code-block .code-body::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+.cms-page-body pre code .token.regex,
+.cms-page-body pre code .token.important,
+.cms-page-body pre code .token.variable { color: #facc15 !important; }
