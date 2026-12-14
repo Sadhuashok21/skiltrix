@@ -185,10 +185,64 @@ export default function Compiler() {
   const [loadError, setLoadError] = useState("")
   const [apiNotice, setApiNotice] = useState("")
   const [lang, setLang] = useState(matchedInitial.id)
-  const [code, setCode] = useState(DEFAULT_CODE[matchedInitial.id] || "")
-  const [codeByLanguage, setCodeByLanguage] = useState<Record<string, string>>(() => {
-    return Object.fromEntries(BUILTIN_LANGUAGES.map((item) => [item.id, DEFAULT_CODE[item.id] || ""]))
+  const [code, setCode] = useState(() => {
+    const navState = location.state as { prefillCode?: string; prefillLang?: string } | null
+    if (navState?.prefillCode) return navState.prefillCode
+    try {
+      const raw = sessionStorage.getItem("skiltrix_compiler_prefill")
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed?.code && Date.now() - (parsed.timestamp || 0) < 300000) {
+          return parsed.code
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_CODE[matchedInitial.id] || ""
   })
+  const [codeByLanguage, setCodeByLanguage] = useState<Record<string, string>>(() => {
+    const base = Object.fromEntries(BUILTIN_LANGUAGES.map((item) => [item.id, DEFAULT_CODE[item.id] || ""]))
+    const navState = location.state as { prefillCode?: string; prefillLang?: string } | null
+    if (navState?.prefillCode) {
+      const targetLang = normalize(navState.prefillLang || matchedInitial.id)
+      base[targetLang] = navState.prefillCode
+    }
+    return base
+  })
+
+  useEffect(() => {
+    const navState = location.state as { prefillCode?: string; prefillLang?: string } | null
+    let prefillCode = navState?.prefillCode || ""
+    let prefillLang = navState?.prefillLang ? normalize(navState.prefillLang) : ""
+    if (!prefillCode) {
+      try {
+        const raw = sessionStorage.getItem("skiltrix_compiler_prefill")
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (parsed?.code && Date.now() - (parsed.timestamp || 0) < 300000) {
+            prefillCode = parsed.code
+            prefillLang = parsed.language ? normalize(parsed.language) : matchedInitial.id
+          }
+          sessionStorage.removeItem("skiltrix_compiler_prefill")
+        }
+      } catch {
+        // ignore
+      }
+    } else {
+      try {
+        sessionStorage.removeItem("skiltrix_compiler_prefill")
+      } catch {
+        // ignore
+      }
+    }
+    if (prefillCode) {
+      const targetLang = prefillLang || matchedInitial.id
+      setLang(targetLang)
+      setCode(prefillCode)
+      setCodeByLanguage((prev) => ({ ...prev, [targetLang]: prefillCode }))
+    }
+  }, [location.key])
   const [output, setOutput] = useState("")
   const [status, setStatus] =
     useState<"idle" | "running" | "success" | "error">("idle")

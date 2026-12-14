@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
+import { slugifySeo } from "../utils/seo"
 import {
   Award,
   Building2,
@@ -596,7 +597,7 @@ export default function AssessmentsHub() {
                           <button
                             disabled={!canStart && !isCompleted}
                             onClick={() =>
-                              navigate(`/assessments/coding/${asmt.assessment_id}`)
+                              navigate(`/assessments/coding/${slugifySeo(asmt.title) || asmt.assessment_id}`)
                             }
                             className={`flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
                               isInProgress

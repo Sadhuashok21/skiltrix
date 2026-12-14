@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Navbar from '../Navbar';
+import { slugifySeo } from '../../utils/seo';
 import Prism from 'prismjs';
 import 'prismjs/themes/prism-tomorrow.css';
 import 'prismjs/components/prism-clike';
@@ -80,6 +82,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
   );
   const displayCourseTitle = courseTitle || resolvedCourseTitle;
   const location = useLocation();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const { isDark, toggleTheme } = useTheme();
@@ -243,6 +246,39 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
       clike: { ext: 'code.txt', label: 'CODE' },
     };
 
+    const COMPILER_LANG_SLUGS: Record<string, { slug: string; label: string }> = {
+      python: { slug: 'python-compiler', label: 'Python' },
+      java: { slug: 'java-compiler', label: 'Java' },
+      cpp: { slug: 'cpp-compiler', label: 'C++' },
+      c: { slug: 'c-compiler', label: 'C' },
+      javascript: { slug: 'javascript-compiler', label: 'JS' },
+      typescript: { slug: 'typescript-compiler', label: 'TS' },
+      sql: { slug: 'sql-compiler', label: 'SQL' },
+      html: { slug: 'html-compiler', label: 'HTML' },
+      css: { slug: 'css-compiler', label: 'CSS' },
+      go: { slug: 'go-compiler', label: 'Go' },
+      rust: { slug: 'rust-compiler', label: 'Rust' },
+      php: { slug: 'php-compiler', label: 'PHP' },
+      ruby: { slug: 'ruby-compiler', label: 'Ruby' },
+      csharp: { slug: 'csharp-compiler', label: 'C#' },
+      kotlin: { slug: 'kotlin-compiler', label: 'Kotlin' },
+      swift: { slug: 'swift-compiler', label: 'Swift' },
+    };
+
+    const createOpenCompilerButton = (langKey: string): HTMLButtonElement | null => {
+      const targetInfo = COMPILER_LANG_SLUGS[langKey];
+      if (!targetInfo) return null;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'open-codelab-btn';
+      btn.setAttribute('data-lang', langKey);
+      btn.setAttribute('data-target', 'compiler');
+      btn.textContent = `▶ Run in ${targetInfo.label} Compiler`;
+      btn.style.cssText =
+        'background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(59, 130, 246, 0.45); color: #60a5fa; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;';
+      return btn;
+    };
+
     const preNodes = Array.from(container.querySelectorAll('pre'));
     preNodes.forEach((pre) => {
       if (pre.closest('.cms-auto-ide-block')) return;
@@ -271,6 +307,16 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             codeEl.innerHTML = Prism.highlight(rawCode, grammar, lang);
           } else {
             codeEl.textContent = rawCode;
+          }
+        }
+        const headerEl = cmsBlock.querySelector('.code-header');
+        if (headerEl && !headerEl.querySelector('.open-codelab-btn')) {
+          const openBtn = createOpenCompilerButton(lang);
+          const copyBtnEl = headerEl.querySelector('.copy-code-btn');
+          if (openBtn && copyBtnEl && copyBtnEl.parentElement) {
+            copyBtnEl.parentElement.insertBefore(openBtn, copyBtnEl);
+          } else if (openBtn) {
+            headerEl.appendChild(openBtn);
           }
         }
         return;
@@ -320,6 +366,13 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
       leftGroup.appendChild(titleSpan);
       leftGroup.appendChild(badge);
 
+      const rightActions = document.createElement('div');
+      rightActions.style.cssText = 'display: flex; align-items: center; gap: 8px;';
+      const openBtn = createOpenCompilerButton(lang);
+      if (openBtn) {
+        rightActions.appendChild(openBtn);
+      }
+
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'copy-code-btn';
@@ -327,8 +380,9 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
       copyBtn.style.cssText =
         'background: rgba(255,255,255,0.06); border: 1px solid rgba(148,163,184,0.22); color: #cbd5e1; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 6px; cursor: pointer;';
 
+      rightActions.appendChild(copyBtn);
       header.appendChild(leftGroup);
-      header.appendChild(copyBtn);
+      header.appendChild(rightActions);
 
       // Code Body with Line Numbers + Highlighted Code
       const body = document.createElement('div');
@@ -445,9 +499,10 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-[#050811] dark:via-[#070b16] dark:to-[#050811] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
+    <div className="min-h-screen pt-16 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-[#050811] dark:via-[#070b16] dark:to-[#050811] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
+      <Navbar />
       {/* Top Breadcrumb Bar */}
-      <div className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/95 dark:bg-[#0b1120]/95 backdrop-blur-md sticky top-0 z-30 px-4 py-2.5 shadow-xs">
+      <div className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/95 dark:bg-[#0b1120]/95 backdrop-blur-md sticky top-16 z-30 px-4 py-2.5 shadow-xs">
         <div
           className="absolute top-0 left-0 h-[2.5px] bg-gradient-to-r from-indigo-600 via-blue-500 to-cyan-400 transition-all duration-150"
           style={{ width: `${scrollProgress}%` }}
@@ -469,18 +524,6 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             >
               <Menu size={15} />
             </button>
-
-            <Link
-              to="/"
-              className="flex items-center gap-2 pr-3 mr-1 border-r border-slate-200 dark:border-slate-800 shrink-0 hover:opacity-90 transition-opacity"
-              title="SkilTrix Home"
-            >
-              <img
-                src="https://cdn.ascentracoresolutions.com/skiltrix_logo.png"
-                alt="SkilTrix Logo"
-                className="h-6 w-auto object-contain"
-              />
-            </Link>
 
             <Link to="/" className="flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
               <Home size={14} />
@@ -544,7 +587,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
         {/* Course Sidebar Navigation */}
         <aside
           className={`
-            fixed lg:sticky top-[46px] left-0 h-[calc(100vh-46px)] w-72 shrink-0 bg-[#f8fafc] dark:bg-[#0b1120] border-r border-slate-200/90 dark:border-slate-800/80 z-40
+            fixed top-16 lg:sticky lg:top-[110px] left-0 h-[calc(100vh-64px)] lg:h-[calc(100vh-110px)] w-72 shrink-0 bg-[#f8fafc] dark:bg-[#0b1120] border-r border-slate-200/90 dark:border-slate-800/80 z-40
             overflow-y-auto transition-transform duration-300
             ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
             ${desktopSidebarOpen ? 'lg:block' : 'lg:hidden'}
@@ -662,7 +705,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
                   {linkedVideos.map((v) => (
                     <Link
                       key={v.video_id}
-                      to={`/videos?video_id=${encodeURIComponent(v.video_id)}`}
+                      to={`/videos/${slugifySeo(displayCourseTitle || courseSlug) || 'course'}/${slugifySeo(v.title) || v.video_id}`}
                       onClick={() => setSidebarOpen(false)}
                       className="flex items-start gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/60 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
                     >
@@ -726,6 +769,46 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             className="cms-page-body prose dark:prose-invert max-w-none"
             onClick={(e) => {
               const target = e.target as HTMLElement | null;
+              const openBtn = target?.closest('.open-codelab-btn') as HTMLElement | null;
+              if (openBtn) {
+                const rawLang = (
+                  openBtn.getAttribute('data-lang') ||
+                  openBtn.closest('[data-lang]')?.getAttribute('data-lang') ||
+                  'python'
+                ).toLowerCase();
+                const launchTarget = openBtn.getAttribute('data-target') || 'compiler';
+                const codeBlock = openBtn.closest('.cms-code-block, .cms-code-block-wrapper');
+                const codeText = codeBlock?.querySelector('pre')?.textContent?.trim() || '';
+                const langAlias: Record<string, string> = {
+                  py: 'python',
+                  js: 'javascript',
+                  ts: 'typescript',
+                  'c++': 'cpp',
+                  'c#': 'csharp',
+                };
+                const normLang = langAlias[rawLang] || rawLang;
+
+                if (codeText) {
+                  try {
+                    sessionStorage.setItem(
+                      'skiltrix_compiler_prefill',
+                      JSON.stringify({ code: codeText, language: normLang, timestamp: Date.now() })
+                    );
+                  } catch {
+                    // ignore storage errors
+                  }
+                }
+
+                if (launchTarget === 'codelab') {
+                  navigate('/codelab', { state: { prefillCode: codeText, prefillLang: normLang } });
+                } else {
+                  navigate(`/compilers/${normLang}-compiler`, {
+                    state: { prefillCode: codeText, prefillLang: normLang },
+                  });
+                }
+                return;
+              }
+
               const copyBtn = target?.closest('.copy-code-btn') as HTMLElement | null;
               if (!copyBtn) return;
               const codeBlock = copyBtn.closest('.cms-code-block');
