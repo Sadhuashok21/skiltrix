@@ -18,6 +18,7 @@ import {
 import Layout from '../Layout';
 import CoursePageShell from './CoursePageShell';
 import { getStImageUrl } from '../../utils/cdn';
+import { slugifySeo } from '../../utils/seo';
 
 // Vite dynamic glob import of all generated course pages
 // E.g. /src/generated-courses/c-programming/variables/index.tsx
@@ -151,6 +152,13 @@ export const DynamicCoursePageResolver: React.FC = () => {
             setLinkedVideos(Array.isArray(data.videos) ? data.videos : []);
             setIsCourseOverview(true);
             setLoading(false);
+            if (data.course.title) {
+              document.title = `${data.course.title} Course — Syllabus & Video Lectures | SkilTrix`;
+            }
+            const meta = document.querySelector('meta[name="description"]');
+            if (meta && data.course.description) {
+              meta.setAttribute('content', data.course.description);
+            }
           } else {
             setError('Course syllabus not found.');
             setLoading(false);
@@ -332,7 +340,7 @@ export const DynamicCoursePageResolver: React.FC = () => {
                   {linkedVideos.map((v, idx) => (
                     <Link
                       key={v.video_id}
-                      to={`/videos?video_id=${encodeURIComponent(v.video_id)}`}
+                      to={`/videos/${slugifySeo(courseInfo?.title || courseSlug) || 'course'}/${slugifySeo(v.title) || v.video_id}`}
                       className="group flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:shadow-md transition-all"
                     >
                       <div className="relative h-32 bg-slate-200 dark:bg-slate-800 overflow-hidden">

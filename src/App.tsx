@@ -7,6 +7,7 @@ import { getGlobalSignInUrl } from "./api/auth"
 import api, { API_ORIGIN } from "./api/client"
 import { AuthProvider, AuthCallback, initiateLogin } from "./auth"
 import { resolveAccountsUrl } from "./auth/pkce"
+import { PageActivityLogger } from "./utils/activityLogger"
 
 // Global scroll to top on every route change
 function ScrollToTop() {
@@ -293,10 +294,169 @@ function RedirectToGlobalSignIn() {
   return <PageLoader />
 }
 
+const SEO_ROUTES: Array<{
+  match: (path: string) => boolean;
+  title: (path: string) => string;
+  description: string;
+}> = [
+  {
+    match: (p) => p === '/',
+    title: () => 'SkilTrix — Interactive Coding Courses, Online Compilers & Career Prep',
+    description: 'Master programming with structured courses, hands-on video lectures, online compilers, SQL labs, and coding assessments on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/courses',
+    title: () => 'Programming Courses & Curated Syllabi | SkilTrix',
+    description: 'Explore free and pro programming courses with video lectures, theory guides, and real-world projects on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/videos',
+    title: () => 'Video Lectures & Coding Walkthroughs | SkilTrix',
+    description: 'Watch step-by-step coding video lectures across Java, Python, Android Studio, PyTorch, and web development.',
+  },
+  {
+    match: (p) => p.startsWith('/tutorials'),
+    title: (p) => {
+      const parts = p.split('/').filter(Boolean);
+      if (parts.length >= 3) {
+        const lesson = parts[2].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        const track = parts[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return `${lesson} — ${track} Tutorial | SkilTrix`;
+      }
+      if (parts.length === 2) {
+        const track = parts[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return `${track} Tutorials & Interactive Guide | SkilTrix`;
+      }
+      return 'Interactive Coding Tutorials & Guides | SkilTrix';
+    },
+    description: 'Learn programming step by step with interactive tutorials, code examples, and live try-it-yourself editors on SkilTrix.',
+  },
+  {
+    match: (p) => p.startsWith('/roadmaps'),
+    title: (p) => {
+      const parts = p.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        const key = parts[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return `${key} Developer Roadmap | SkilTrix`;
+      }
+      return 'Developer Learning Roadmaps & Career Tracks | SkilTrix';
+    },
+    description: 'Follow structured developer career roadmaps with curated skills, milestones, and practice tracks.',
+  },
+  {
+    match: (p) => p.startsWith('/assessments') || p.startsWith('/assessment') || p.startsWith('/codelab/assessment'),
+    title: () => 'Coding Assessments & Technical Tests | SkilTrix',
+    description: 'Take timed coding assessments, debugging challenges, and technical tests with live evaluation on SkilTrix.',
+  },
+  {
+    match: (p) => p.startsWith('/codelab'),
+    title: () => 'CodeLab IDE & Cloud Coding Workspace | SkilTrix',
+    description: 'Write, run, and test multi-file coding projects directly in the browser with SkilTrix CodeLab.',
+  },
+  {
+    match: (p) => p.startsWith('/hardware'),
+    title: () => 'Embedded Firmware IDE & Circuit Simulator | SkilTrix',
+    description: 'Design circuits, inspect PCBs, and program embedded firmware online with SkilTrix Hardware Lab.',
+  },
+  {
+    match: (p) => p === '/sql-practice',
+    title: () => 'Interactive SQL Practice & Query Lab | SkilTrix',
+    description: 'Practice SQL queries, joins, aggregations, and database problems interactively online.',
+  },
+  {
+    match: (p) => p === '/php-guide' || p === '/php-tutorials',
+    title: () => 'PHP Programming Guide & Online Compiler | SkilTrix',
+    description: 'Learn PHP syntax, backend scripting, and web fundamentals with live examples on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/django-tutorials',
+    title: () => 'Django Backend Tutorials & REST APIs | SkilTrix',
+    description: 'Build production Django web apps, models, views, and REST APIs with hands-on tutorials.',
+  },
+  {
+    match: (p) => p.startsWith('/abap') || p.startsWith('/compilers/abap'),
+    title: () => 'SAP ABAP Online Studio, Practice & Interview Prep | SkilTrix',
+    description: 'Practice SAP ABAP programming, OOPS concepts, and interview questions with the SkilTrix ABAP Studio.',
+  },
+  {
+    match: (p) => p.startsWith('/compilers'),
+    title: (p) => {
+      const parts = p.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        const slug = parts[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return `${slug} Online Compiler & Editor | SkilTrix`;
+      }
+      return 'Online Code Compilers — Python, Java, C++, JS & More | SkilTrix';
+    },
+    description: 'Run Python, Java, C, C++, JavaScript, TypeScript, SQL, PHP, and ABAP code online with SkilTrix Compilers.',
+  },
+  {
+    match: (p) => p === '/quizzes',
+    title: () => 'Programming Quizzes & Skill Tests | SkilTrix',
+    description: 'Test your programming knowledge with interactive multiple-choice quizzes and instant scoring.',
+  },
+  {
+    match: (p) => p === '/interview',
+    title: () => 'Technical Interview & Internship Prep | SkilTrix',
+    description: 'Prepare for software engineering interviews and explore internship opportunities on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/community',
+    title: () => 'Developer Community & Discussions | SkilTrix',
+    description: 'Ask questions, share projects, and learn alongside developers in the SkilTrix community.',
+  },
+  {
+    match: (p) => p === '/dashboard',
+    title: () => 'Learning Dashboard | SkilTrix',
+    description: 'Track your enrolled courses, coding progress, and recent learning activity on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/progress',
+    title: () => 'Learning Progress & Analytics | SkilTrix',
+    description: 'Monitor your completed lessons, quiz scores, and coding milestones on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/profile',
+    title: () => 'Your Profile & Certificates | SkilTrix',
+    description: 'Manage your SkilTrix profile, earned certificates, and learning preferences.',
+  },
+  {
+    match: (p) => p === '/notifications',
+    title: () => 'Notifications | SkilTrix',
+    description: 'View your course updates, assessment reminders, and platform notifications on SkilTrix.',
+  },
+  {
+    match: (p) => p === '/about',
+    title: () => 'About SkilTrix — Ascentracore Solutions',
+    description: 'Learn about SkilTrix by Ascentracore Solutions and our mission to make coding education accessible.',
+  },
+];
+
+function SeoRouteManager() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    if (clean.startsWith('/courses/') && clean !== '/courses') {
+      return; // Handled dynamically by CoursePageShell & DynamicCoursePageResolver
+    }
+    const matched = SEO_ROUTES.find((r) => r.match(clean));
+    if (matched) {
+      document.title = matched.title(clean);
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) {
+        meta.setAttribute('content', matched.description);
+      }
+    }
+  }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
+        <PageActivityLogger />
+        <SeoRouteManager />
         <ScrollToTop />
         <AuthProvider config={{ clientId: "skiltrix" }}>
           <SkiltrixDataProvider>
@@ -392,6 +552,8 @@ export default function App() {
             {/* Practice section hidden - redirects to Compilers hub */}
             <Route path="/practice"    element={<Navigate to="/compilers" replace />} />
             <Route path="/videos"      element={<Layout><Videos /></Layout>} />
+            <Route path="/videos/:courseSlug/:videoSlug" element={<Layout><Videos /></Layout>} />
+            <Route path="/videos/:videoSlug" element={<Layout><Videos /></Layout>} />
             <Route path="/quizzes"     element={<Layout><Quizzes /></Layout>} />
             <Route path="/progress"    element={<Layout><Progress /></Layout>} />
             <Route path="/community"   element={<Layout><Community /></Layout>} />

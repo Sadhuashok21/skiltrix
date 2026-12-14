@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Lock, ArrowLeft, CreditCard } from "lucide-react"
 import { getVideos } from "../api/videos"
 import type { ApiVideo } from "../api/videos"
@@ -7,9 +7,12 @@ import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import InVideo, { Video } from "./InVideo"
 import VideoThumbnail from "../components/VideoThumbnail"
 import { getStImageUrl, getStVideoUrl } from "../utils/cdn"
+import { slugifySeo, setPageSeo } from "../utils/seo"
 
 export default function Videos() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { courseSlug, videoSlug } = useParams<{ courseSlug?: string; videoSlug?: string }>()
+  const navigate = useNavigate()
   const { courses, enrollments } = useSkiltrixData()
   const [activeTag, setActiveTag] = useState("All")
   const [view, setView] = useState<"list" | "watch">("list")
@@ -31,9 +34,58 @@ export default function Videos() {
     return map
   }, [courses])
 
+  const buildVideoSeoPath = (video: Video) => {
+    const cSlug = slugifySeo(video.tag || "course") || "course"
+    const vSlug = slugifySeo(video.title) || String(video.id)
+    return `/videos/${cSlug}/${vSlug}`
+  }
+
   useEffect(() => {
     loadVideos()
   }, [])
+
+  useEffect(() => {
+    if (videos.length === 0) return
+    const targetId = searchParams.get("video_id") || searchParams.get("watch")
+    if (targetId) {
+      const matched = videos.find((v) => String(v.id) === targetId)
+      if (matched) {
+        setSelectedVideo(matched)
+        setView("watch")
+        navigate(buildVideoSeoPath(matched), { replace: true })
+      }
+      return
+    }
+    if (videoSlug) {
+      const matched =
+        videos.find(
+          (v) =>
+            slugifySeo(v.title) === videoSlug &&
+            (!courseSlug || slugifySeo(v.tag || "course") === courseSlug)
+        ) ||
+        videos.find((v) => slugifySeo(v.title) === videoSlug || String(v.id) === videoSlug)
+      if (matched) {
+        setSelectedVideo(matched)
+        setView("watch")
+      }
+    } else {
+      setView("list")
+    }
+  }, [courseSlug, videoSlug, videos])
+
+  useEffect(() => {
+    if (view === "watch" && selectedVideo) {
+      setPageSeo(
+        `${selectedVideo.title} — ${selectedVideo.tag || "Video Lecture"} | SkilTrix`,
+        selectedVideo.description || `Watch ${selectedVideo.title} on SkilTrix.`
+      )
+    } else {
+      setPageSeo(
+        "Video Lectures & Coding Walkthroughs | SkilTrix",
+        "Watch step-by-step coding video lectures across Java, Python, Android Studio, PyTorch, and web development."
+      )
+    }
+  }, [view, selectedVideo])
 
   const loadVideos = async () => {
     try {
@@ -41,10 +93,22 @@ export default function Videos() {
       const mapped = records.map(mapVideo)
       setVideos(mapped)
       const targetId = searchParams.get("video_id") || searchParams.get("watch")
-      const targetVideo = targetId ? mapped.find((v) => String(v.id) === targetId) : null
+      const targetVideo = targetId
+        ? mapped.find((v) => String(v.id) === targetId)
+        : videoSlug
+        ? mapped.find(
+            (v) =>
+              slugifySeo(v.title) === videoSlug &&
+              (!courseSlug || slugifySeo(v.tag || "course") === courseSlug)
+          ) ||
+          mapped.find((v) => slugifySeo(v.title) === videoSlug || String(v.id) === videoSlug)
+        : null
       if (targetVideo) {
         setSelectedVideo(targetVideo)
         setView("watch")
+        if (targetId) {
+          navigate(buildVideoSeoPath(targetVideo), { replace: true })
+        }
       } else {
         setSelectedVideo(mapped[0] ?? null)
       }
@@ -64,12 +128,13 @@ export default function Videos() {
   const handleSelectVideo = (video: Video) => {
     setSelectedVideo(video)
     setView("watch")
-    setSearchParams({ video_id: String(video.id) })
+    navigate(buildVideoSeoPath(video))
   }
 
   const handleBackToList = () => {
     setView("list")
     setSearchParams({})
+    navigate("/videos")
   }
 
   const handleUpdateVideoCounts = (

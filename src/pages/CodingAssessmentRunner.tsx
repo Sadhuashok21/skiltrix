@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { slugifySeo, setPageSeo } from "../utils/seo"
 import {
   AlertTriangle,
   ArrowLeft,
@@ -251,6 +252,16 @@ export default function CodingAssessmentRunner() {
         if (!mounted) return
         setAssessment(detail)
         setQuestions(detail.questions || [])
+        if (detail.title) {
+          setPageSeo(
+            `${detail.title} — Coding Assessment | SkilTrix`,
+            detail.description || `Take the ${detail.title} coding assessment on SkilTrix.`
+          )
+          const seoSlug = slugifySeo(detail.title)
+          if (seoSlug && assessmentId !== seoSlug) {
+            window.history.replaceState(null, "", `/assessments/coding/${seoSlug}${window.location.search}`)
+          }
+        }
 
         const att = detail.latest_attempt
         const wantResult = searchParams.get("view") === "result"

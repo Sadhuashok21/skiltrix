@@ -1,4 +1,5 @@
 import axios from "axios"
+import { logClientError } from "../utils/activityLogger"
 
 const frontendHostname = window.location.hostname || "127.0.0.1"
 const isLocal =
@@ -98,7 +99,16 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(error),
+  (error) => {
+    const reqUrl: string = error?.config?.url || ""
+    const isCanceled = error?.code === "ERR_CANCELED" || error?.name === "CanceledError" || error?.name === "AbortError"
+    if (!isCanceled && !reqUrl.includes("/insertions/")) {
+      const status = Number(error?.response?.status) || 500
+      const msg = getApiErrorMessage(error, error?.message || "API request failed")
+      logClientError(`API [${status}] ${reqUrl}: ${msg}`, status, window.location.pathname)
+    }
+    return Promise.reject(error)
+  },
 )
 
 export function getApiErrorMessage(err: any, fallbackMessage = "An unexpected error occurred"): string {
