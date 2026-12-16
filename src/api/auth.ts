@@ -31,9 +31,9 @@ export const getGlobalSignInUrl = (returnTo?: string) => {
 }
 
 export const logoutUser = () => {
-  const csrfToken = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("csrftoken="))?.split("=").slice(1).join("=")
-  const signout = authApi.post("/apps/skiltrix/api/actions/logout/", {}, {
-    headers: csrfToken ? { "X-CSRFToken": decodeURIComponent(csrfToken) } : undefined,
+  const token = localStorage.getItem("skiltrix_access_token") || localStorage.getItem("access_token")
+  const signout = authApi.post("/api/accounts/logout/", {}, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
   localStorage.removeItem("user_id")
   localStorage.removeItem("access_token")

@@ -117,18 +117,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; config?: Partia
 
   const logout = useCallback(async (global: boolean = false) => {
     const token = accessToken || localStorage.getItem('skiltrix_access_token')
-    if (token) {
-      try {
-        const endpoint = global ? '/api/accounts/logout-all/' : '/api/accounts/logout/'
-        await fetch(`${config.apiBaseUrl}${endpoint}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        })
-      } catch {}
-    }
+    try {
+      const endpoint = global ? '/api/accounts/logout-all/' : '/api/accounts/logout/'
+      await fetch(`${config.apiBaseUrl}${endpoint}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+    } catch {}
 
     localStorage.removeItem('skiltrix_access_token')
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('sfs_access_token')
+    localStorage.removeItem('refresh_token')
     localStorage.removeItem('user_id')
+    sessionStorage.removeItem('skiltrix_access_token')
+    sessionStorage.removeItem('access_token')
+    if (typeof document !== 'undefined') {
+      const isAscentra = window.location.hostname.includes('ascentracoresolutions.com')
+      const secureAttr = window.location.protocol === 'https:' ? '; Secure' : ''
+      const domains = isAscentra ? ['.ascentracoresolutions.com', ''] : ['']
+      for (const name of ['access_token', 'sfs_access_token', 'skiltrix_access_token', 'user_id']) {
+        for (const dom of domains) {
+          const domPart = dom ? `; domain=${dom}` : ''
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC${domPart}; path=/; SameSite=Lax${secureAttr}`
+        }
+      }
+    }
     setUser(null)
     setAccessToken(null)
 

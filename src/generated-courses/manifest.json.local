@@ -1,0 +1,21 @@
+{
+  "courses/cyber-security/introduction": {
+    "pageId": "bd4cd546-d6c4-",
+    "courseId": "b42f11b6-0b7",
+    "courseSlug": "cyber-security",
+    "courseTitle": "Cyber Security",
+    "title": "Introduction",
+    "slug": "introduction",
+    "urlPath": "/courses/cyber-security/introduction/",
+    "filePath": "skiltrix/src/generated-courses/cyber-security/introduction/index.tsx",
+    "order": 1,
+    "parentId": null,
+    "prev": null,
+    "next": null,
+    "seo": {
+      "title": "Introduction - Cyber Security",
+      "description": ""
+    },
+    "video": null
+  }
+}

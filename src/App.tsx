@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react"
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom"
 import Layout from "./components/Layout"
+import RouteTitleUpdater from "./components/RouteTitleUpdater"
 import { SkiltrixDataProvider, useSkiltrixData } from "./context/SkiltrixDataContext"
 import { ThemeProvider } from "./context/ThemeContext"
 import { getGlobalSignInUrl } from "./api/auth"
@@ -457,6 +458,7 @@ export default function App() {
       <BrowserRouter>
         <PageActivityLogger />
         <SeoRouteManager />
+        <RouteTitleUpdater />
         <ScrollToTop />
         <AuthProvider config={{ clientId: "skiltrix" }}>
           <SkiltrixDataProvider>
