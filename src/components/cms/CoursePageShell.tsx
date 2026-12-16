@@ -148,10 +148,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
     }
   }, [courseSlug]);
 
-  // Set document title
-  useEffect(() => {
-    document.title = `${displayPageTitle} | ${displayCourseTitle} - SkilTrix`;
-  }, [displayPageTitle, displayCourseTitle]);
+  // Title is managed by RouteTitleUpdater according to the active route.
 
   // Scroll to top immediately whenever path changes
   useEffect(() => {

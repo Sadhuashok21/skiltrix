@@ -32,6 +32,7 @@ const BASE_CATEGORIES = [
   "Enterprise Development",
   "Mobile Development",
   "Cyber Security",
+  "AI & Deep Learning",
 ]
 
 function getCategoryIcon(cat: string) {
@@ -48,6 +49,8 @@ function getCategoryIcon(cat: string) {
       return <Smartphone className="w-4 h-4 text-green-500" />
     case "cyber security":
       return <Shield className="w-4 h-4 text-purple-500" />
+    case "ai & deep learning":
+      return <Sparkles className="w-4 h-4 text-orange-500" />
     default:
       return <Compass className="w-4 h-4 text-indigo-500" />
   }

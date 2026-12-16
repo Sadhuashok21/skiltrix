@@ -97,6 +97,9 @@ export default function PrivacyPolicy() {
         ))}
       </div>
 
+      {/* Ezoic Privacy Policy Embed */}
+      <span id="ezoic-privacy-policy-embed"></span>
+
       <div className="mt-8 p-6 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-500">
         <span>Questions about your data or privacy? Contact our data protection officer at <strong className="text-slate-700">privacy@skiltrix.com</strong></span>
       </div>

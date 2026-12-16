@@ -19,7 +19,6 @@ import {
 const logoImg = "https://cdn.ascentracoresolutions.com/skiltrix_logo.png"
 import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import { useTheme } from "../context/ThemeContext"
-import { logoutUser } from "../api/auth"
 import { useAuth } from "../auth"
 import { resolveAccountsUrl } from "../auth/pkce"
 import { getUserLevelInfo, calculateDynamicStreak } from "../utils/levelSystem"
@@ -42,7 +41,7 @@ const navLinks = [
 
 export default function Navbar() {
   const { notifications, profile, progress, activity } = useSkiltrixData()
-  const { user: authUser, isAuthenticated, login } = useAuth()
+  const { user: authUser, isAuthenticated, login, logout } = useAuth()
   const accountsSignUpUrl = `${resolveAccountsUrl(import.meta.env.VITE_ACCOUNTS_URL)}/signup`
   const levelInfo = getUserLevelInfo(progress, profile)
   const dynamicStreak = calculateDynamicStreak(progress, profile, activity)
@@ -297,7 +296,12 @@ export default function Navbar() {
                         ))}
                         <div className="border-t border-slate-100 dark:border-slate-800 mt-1">
                           <button
-                            onClick={logoutUser}
+                            type="button"
+                            onClick={async () => {
+                              setProfileOpen(false)
+                              await logout(false)
+                              navigate("/")
+                            }}
                             className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
                           >
                             <LogOut className="w-4 h-4 text-red-500" />
@@ -401,9 +405,11 @@ export default function Navbar() {
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-2">
               {isSignedIn ? (
                 <button
-                  onClick={() => {
+                  type="button"
+                  onClick={async () => {
                     setMobileOpen(false)
-                    logoutUser()
+                    await logout(false)
+                    navigate("/")
                   }}
                   className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg"
                 >
