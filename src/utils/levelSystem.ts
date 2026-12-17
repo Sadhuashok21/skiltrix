@@ -90,6 +90,13 @@ export function getUserLevelInfo(
  * Computes an accurate, dynamic daily streak by combining server activity logs,
  * local tutorial progress timestamps, and current active session dates.
  */
+function toLocalDateString(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${y}-${m}-${day}`
+}
+
 export function calculateDynamicStreak(
   progress?: Record<string, any> | null,
   profile?: Record<string, any> | null,
@@ -102,8 +109,12 @@ export function calculateDynamicStreak(
     activity.forEach((act) => {
       if (act?.date) {
         try {
-          const dStr = new Date(act.date).toISOString().slice(0, 10)
-          allActiveDates.add(dStr)
+          const raw = String(act.date).slice(0, 10)
+          if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            allActiveDates.add(raw)
+          } else {
+            allActiveDates.add(toLocalDateString(new Date(act.date)))
+          }
         } catch {
           // ignore
         }
@@ -149,14 +160,14 @@ export function calculateDynamicStreak(
     // ignore
   }
 
-  // User is actively browsing today
-  const todayStr = new Date().toISOString().slice(0, 10)
+  // User is actively browsing today (local date)
+  const todayStr = toLocalDateString(new Date())
   allActiveDates.add(todayStr)
 
   let streak = 0
   const check = new Date()
   while (true) {
-    const dStr = check.toISOString().slice(0, 10)
+    const dStr = toLocalDateString(check)
     if (allActiveDates.has(dStr)) {
       streak++
       check.setDate(check.getDate() - 1)

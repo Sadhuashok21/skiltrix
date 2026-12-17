@@ -1,10 +1,18 @@
 
 User-agent: *
 Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /auth/
+Disallow: /tutorials/*/*/try
 
 # Search Engines
 User-agent: Googlebot
 Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /auth/
+Disallow: /tutorials/*/*/try
 
 User-agent: Bingbot
 Allow: /

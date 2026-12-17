@@ -121,7 +121,7 @@ export default function PHPCompilerLanding() {
         </div>
         <h1
           className="text-4xl font-extrabold text-slate-900 mb-3"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Online PHP Compiler & Sandbox
         </h1>

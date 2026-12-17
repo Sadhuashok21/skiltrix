@@ -245,7 +245,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
 
       // Title
       ctx.textAlign = "center"
-      ctx.font = "bold 64px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 64px 'Source Sans 3', system-ui, sans-serif"
       const titleGrad = ctx.createLinearGradient(w / 2 - 200, 0, w / 2 + 200, 0)
       titleGrad.addColorStop(0, "#ffffff")
       titleGrad.addColorStop(0.5, "#a5b4fc")
@@ -272,7 +272,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
 
       // Header
       ctx.textAlign = "center"
-      ctx.font = "bold 44px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 44px 'Source Sans 3', system-ui, sans-serif"
       ctx.fillStyle = "#ffffff"
       ctx.fillText("Built-In Multi-Language Compiler", w / 2, 90)
 
@@ -372,7 +372,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
       const p = (t - 10) / 5
 
       ctx.textAlign = "center"
-      ctx.font = "bold 44px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 44px 'Source Sans 3', system-ui, sans-serif"
       ctx.fillStyle = "#ffffff"
       ctx.fillText("Comprehensive Course Tracks & Lab", w / 2, 90)
 
@@ -418,7 +418,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
         ctx.fillText(card.tag, cx + 60, cy + 45)
 
         // Card title
-        ctx.font = "bold 16px 'Plus Jakarta Sans', system-ui, sans-serif"
+        ctx.font = "bold 16px 'Source Sans 3', system-ui, sans-serif"
         ctx.fillStyle = "#f8fafc"
         const words = card.title.split(" ")
         ctx.fillText(words.slice(0, 2).join(" "), cx + 20, cy + 105)
@@ -448,7 +448,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
       const p = (t - 15) / 5
 
       ctx.textAlign = "center"
-      ctx.font = "bold 44px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 44px 'Source Sans 3', system-ui, sans-serif"
       ctx.fillStyle = "#ffffff"
       ctx.fillText("Feature-Rich Video Platform", w / 2, 90)
 
@@ -543,7 +543,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
       }
 
       ctx.textAlign = "center"
-      ctx.font = "bold 52px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 52px 'Source Sans 3', system-ui, sans-serif"
       const endGrad = ctx.createLinearGradient(w / 2 - 250, 0, w / 2 + 250, 0)
       endGrad.addColorStop(0, "#ffffff")
       endGrad.addColorStop(0.5, "#a5b4fc")
@@ -569,7 +569,7 @@ export default function PromoVideoModal({ isOpen, onClose }: PromoVideoModalProp
       ctx.roundRect(btnX, btnY, btnW, btnH, 14)
       ctx.fill()
 
-      ctx.font = "bold 16px 'Plus Jakarta Sans', system-ui, sans-serif"
+      ctx.font = "bold 16px 'Source Sans 3', system-ui, sans-serif"
       ctx.fillStyle = "#ffffff"
       ctx.fillText("Visit skitrix.ascentracoresolutions.com →", w / 2, btnY + 34)
 

@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import Navbar from '../Navbar';
+import Layout from '../Layout';
+import { useAuth } from '../../auth';
 import { slugifySeo } from '../../utils/seo';
+import { transformFaqAccordions } from '../../utils/faqAccordion';
 import Prism from 'prismjs';
 import 'prismjs/themes/prism-tomorrow.css';
 import 'prismjs/components/prism-clike';
@@ -38,9 +40,15 @@ import {
   Home,
   Sun,
   Moon,
-  PlayCircle
+  PlayCircle,
+  Search,
+  Play,
+  Terminal,
+  Loader2,
+  Award
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { runAiCodeSnippet } from '../../api/aiAssistant';
 
 export interface NavTreeItem {
   page_id: string;
@@ -95,7 +103,90 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
     views?: number;
   }>>([]);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [topicSearch, setTopicSearch] = useState('');
+  const [completedPaths, setCompletedPaths] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`skiltrix_cms_progress_${courseSlug}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [tocItems, setTocItems] = useState<Array<{ id: string; text: string; level: string }>>([]);
+  const [firstCode, setFirstCode] = useState<{ code: string; lang: string }>({
+    code: 'print("Hello from SkilTrix!")',
+    lang: 'python'
+  });
+  const [tryItOpen, setTryItOpen] = useState(false);
+  const [tryItCode, setTryItCode] = useState('');
+  const [tryItLang, setTryItLang] = useState('python');
+  const [tryItOutput, setTryItOutput] = useState<string | null>(null);
+  const [tryItError, setTryItError] = useState<string | null>(null);
+  const [tryItRunning, setTryItRunning] = useState(false);
   const contentBodyRef = useRef<HTMLDivElement | null>(null);
+
+  const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCompletedPaths([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`skiltrix_cms_progress_${courseSlug}`);
+      setCompletedPaths(raw ? JSON.parse(raw) : []);
+    } catch {
+      setCompletedPaths([]);
+    }
+  }, [courseSlug, isAuthenticated]);
+
+  const toggleTopicCompleted = (pathToToggle: string) => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: pathToToggle } });
+      return;
+    }
+    const clean = pathToToggle.endsWith('/') ? pathToToggle : `${pathToToggle}/`;
+    setCompletedPaths(prev => {
+      const exists = prev.includes(clean);
+      const next = exists ? prev.filter(p => p !== clean) : [...prev, clean];
+      try {
+        localStorage.setItem(`skiltrix_cms_progress_${courseSlug}`, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const openTryItModal = (codeText: string, lang: string) => {
+    const norm = lang === 'py' ? 'python' : lang === 'js' ? 'javascript' : lang === 'c++' ? 'cpp' : (lang || 'python');
+    setTryItCode(codeText || firstCode.code);
+    setTryItLang(norm);
+    setTryItOutput(null);
+    setTryItError(null);
+    setTryItOpen(true);
+  };
+
+  const handleRunTryIt = async () => {
+    if (!tryItCode.trim() || tryItRunning) return;
+    setTryItRunning(true);
+    setTryItOutput(null);
+    setTryItError(null);
+    try {
+      const res = await runAiCodeSnippet(tryItLang, tryItCode);
+      if (res.success === false || res.compile_error || res.stderr || res.error) {
+        setTryItError(res.compile_error || res.stderr || res.error || res.output || 'Execution error');
+      } else if (res.stdout || res.output) {
+        setTryItOutput(res.stdout || res.output || '');
+      } else {
+        setTryItOutput('(Program finished with no output)');
+      }
+    } catch (err: any) {
+      setTryItError(err?.response?.data?.error || err?.message || 'Failed to run code.');
+    } finally {
+      setTryItRunning(false);
+    }
+  };
 
   // Track scroll reading progress
   useEffect(() => {
@@ -148,7 +239,10 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
     }
   }, [courseSlug]);
 
-  // Title is managed by RouteTitleUpdater according to the active route.
+  // Set document title
+  useEffect(() => {
+    document.title = `${displayPageTitle} | ${displayCourseTitle} - SkilTrix`;
+  }, [displayPageTitle, displayCourseTitle]);
 
   // Scroll to top immediately whenever path changes
   useEffect(() => {
@@ -290,23 +384,36 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
           pre.textContent = '';
           pre.appendChild(codeEl);
         }
-        const hasCustomColor = Boolean(codeEl.querySelector('[style*="color"], [style*="background-color"]'));
         const rawCode = extractRawCode(codeEl);
         const combinedClass = `${pre.className || ''} ${codeEl.className || ''}`;
-        const dataLang = cmsBlock.getAttribute('data-lang') || '';
-        const lang = detectLanguage(rawCode, combinedClass, dataLang);
+        const dataLang = cmsBlock.getAttribute('data-lang') || codeEl.getAttribute('data-code-language') || '';
+        const effectiveClass = dataLang.toLowerCase() === 'text' ? '' : combinedClass;
+        const lang = detectLanguage(rawCode, effectiveClass, dataLang === 'text' ? '' : dataLang);
         const langClass = `language-${lang}`;
         codeEl.className = langClass;
         pre.className = `${pre.className.replace(/\blanguage-[a-z0-9_+-]+/gi, '').trim()} ${langClass}`.trim();
-        if (!hasCustomColor) {
-          const grammar = Prism.languages[lang] || Prism.languages.clike;
-          if (grammar) {
-            codeEl.innerHTML = Prism.highlight(rawCode, grammar, lang);
-          } else {
-            codeEl.textContent = rawCode;
-          }
+        const grammar = Prism.languages[lang] || Prism.languages.clike;
+        if (grammar) {
+          codeEl.innerHTML = Prism.highlight(rawCode, grammar, lang);
+        } else {
+          codeEl.textContent = rawCode;
         }
         const headerEl = cmsBlock.querySelector('.code-header');
+        if (headerEl && !headerEl.querySelector('.try-yourself-btn')) {
+          const tryBtn = document.createElement('button');
+          tryBtn.type = 'button';
+          tryBtn.className = 'try-yourself-btn';
+          tryBtn.setAttribute('data-lang', lang);
+          tryBtn.textContent = 'Try It Yourself';
+          tryBtn.style.cssText =
+            'background: #2563EB; border: 1px solid #1D4ED8; color: #ffffff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;';
+          const copyBtnEl = headerEl.querySelector('.copy-code-btn');
+          if (copyBtnEl && copyBtnEl.parentElement) {
+            copyBtnEl.parentElement.insertBefore(tryBtn, copyBtnEl);
+          } else {
+            headerEl.appendChild(tryBtn);
+          }
+        }
         if (headerEl && !headerEl.querySelector('.open-codelab-btn')) {
           const openBtn = createOpenCompilerButton(lang);
           const copyBtnEl = headerEl.querySelector('.copy-code-btn');
@@ -319,9 +426,10 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
         return;
       }
 
-      const hasCustomColor = Boolean(pre.querySelector('[style*="color"], [style*="background-color"]'));
       const rawCode = extractRawCode(pre);
-      const existingClass = `${pre.className || ''} ${pre.querySelector('code')?.className || ''}`;
+      const codeElInside = pre.querySelector('code');
+      const dataLangAttr = codeElInside?.getAttribute('data-code-language') || '';
+      const existingClass = dataLangAttr.toLowerCase() === 'text' ? '' : `${pre.className || ''} ${codeElInside?.className || ''}`;
       const isXml = /language-xml/i.test(existingClass) || /^\s*<\?xml/i.test(rawCode);
       const lang = detectLanguage(rawCode, existingClass);
       const meta = LANG_META[lang] || LANG_META.clike;
@@ -352,7 +460,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
 
       const titleSpan = document.createElement('span');
       titleSpan.textContent = fileLabel;
-      titleSpan.style.cssText = 'color: #94a3b8; font-family: "Aptos Mono", monospace; font-weight: 600;';
+      titleSpan.style.cssText = 'color: #94a3b8; font-family: var(--font-code); font-weight: 500;';
 
       const badge = document.createElement('span');
       badge.textContent = badgeLabel;
@@ -365,6 +473,14 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
 
       const rightActions = document.createElement('div');
       rightActions.style.cssText = 'display: flex; align-items: center; gap: 8px;';
+      const tryBtn = document.createElement('button');
+      tryBtn.type = 'button';
+      tryBtn.className = 'try-yourself-btn';
+      tryBtn.setAttribute('data-lang', lang);
+      tryBtn.textContent = 'Try It Yourself';
+      tryBtn.style.cssText =
+        'background: #2563EB; border: 1px solid #1D4ED8; color: #ffffff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;';
+      rightActions.appendChild(tryBtn);
       const openBtn = createOpenCompilerButton(lang);
       if (openBtn) {
         rightActions.appendChild(openBtn);
@@ -390,7 +506,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
       const lineNums = document.createElement('div');
       lineNums.className = 'code-line-numbers';
       lineNums.style.cssText =
-        'flex-shrink: 0; user-select: none; color: #475569; padding-right: 14px; margin-right: 14px; border-right: 1px solid rgba(148,163,184,0.16); text-align: right; font-family: "Aptos Mono", Consolas, monospace; font-size: 13px; line-height: 1.55;';
+        'flex-shrink: 0; user-select: none; color: #475569; padding-right: 14px; margin-right: 14px; border-right: 1px solid rgba(148,163,184,0.16); text-align: right; font-family: var(--font-code); font-size: 13.5px; line-height: 1.6;';
       lines.forEach((_, idx) => {
         const d = document.createElement('div');
         d.textContent = String(idx + 1);
@@ -400,20 +516,15 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
       const newPre = document.createElement('pre');
       newPre.className = `language-${lang}`;
       newPre.style.cssText =
-        'margin: 0; padding: 0; background: transparent; border: none; flex: 1; font-family: "Aptos Mono", Consolas, monospace; font-size: 13px; line-height: 1.55; color: #e2e8f0; overflow: visible;';
+        'margin: 0; padding: 0; background: transparent; border: none; flex: 1; font-family: var(--font-code); font-size: 14px; line-height: 1.6; color: #e2e8f0; overflow: visible;';
 
       const newCode = document.createElement('code');
       newCode.className = `language-${lang}`;
-      if (hasCustomColor) {
-        const innerCode = pre.querySelector('code');
-        newCode.innerHTML = innerCode ? innerCode.innerHTML : pre.innerHTML;
+      const grammar = Prism.languages[lang] || Prism.languages.clike;
+      if (grammar) {
+        newCode.innerHTML = Prism.highlight(rawCode, grammar, lang);
       } else {
-        const grammar = Prism.languages[lang] || Prism.languages.clike;
-        if (grammar) {
-          newCode.innerHTML = Prism.highlight(rawCode, grammar, lang);
-        } else {
-          newCode.textContent = rawCode;
-        }
+        newCode.textContent = rawCode;
       }
 
       newPre.appendChild(newCode);
@@ -424,7 +535,33 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
 
       pre.parentNode?.replaceChild(wrapper, pre);
     });
-  }, [children, location.pathname]);
+
+    // Transform FAQ sections into collapsible accordions (new & legacy pages)
+    transformFaqAccordions(container);
+
+    // Extract headings for "ON THIS PAGE" right sidebar TOC & capture first code block for Try It Yourself
+    const headingsList: Array<{ id: string; text: string; level: string }> = [];
+    container.querySelectorAll('h2, h3').forEach((h, idx) => {
+      const txt = (h.textContent || '').trim();
+      if (!txt) return;
+      if (!h.id) {
+        h.id = `sec-${idx}-${slugifySeo(txt) || idx}`;
+      }
+      headingsList.push({ id: h.id, text: txt, level: h.tagName.toLowerCase() });
+    });
+    setTocItems(headingsList);
+
+    const firstPre = container.querySelector('.cms-code-block pre, pre');
+    if (firstPre) {
+      const codeStr = (firstPre.textContent || '').trim();
+      const cls = `${firstPre.className || ''} ${firstPre.querySelector('code')?.className || ''}`;
+      const m = cls.match(/language-([a-z0-9_+-]+)/i);
+      const detectedLang = m ? m[1].toLowerCase() : (courseSlug.includes('python') ? 'python' : courseSlug.includes('java') ? 'java' : 'python');
+      if (codeStr) {
+        setFirstCode({ code: codeStr, lang: detectedLang });
+      }
+    }
+  }, [children, location.pathname, courseSlug]);
 
   const toggleSection = (id: string) => {
     setExpandedSections(prev => ({ ...prev, [id]: !prev[id] }));
@@ -496,8 +633,8 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
   });
 
   return (
-    <div className="min-h-screen pt-16 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-[#050811] dark:via-[#070b16] dark:to-[#050811] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
-      <Navbar />
+    <Layout noFooter>
+    <div className="min-h-[calc(100vh-4rem)] bg-white dark:bg-[#0B0F19] text-[#202124] dark:text-slate-100 flex flex-col transition-colors duration-200">
       {/* Top Breadcrumb Bar */}
       <div className="border-b border-slate-200/90 dark:border-slate-800/80 bg-white/95 dark:bg-[#0b1120]/95 backdrop-blur-md sticky top-16 z-30 px-4 py-2.5 shadow-xs">
         <div
@@ -614,6 +751,20 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             </button>
           </div>
 
+          {/* Search Topics in Course */}
+          <div className="px-2.5 pt-2.5">
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={topicSearch}
+                onChange={(e) => setTopicSearch(e.target.value)}
+                placeholder={`Search ${displayCourseTitle} topics...`}
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+          </div>
+
           {/* Navigation Tree */}
           <div className="p-2.5 space-y-1">
             {navTree.length === 0 ? (
@@ -621,7 +772,15 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
                 Loading syllabus structure...
               </div>
             ) : (
-              navTree.map((item, idx) => {
+              navTree
+                .filter((item) => {
+                  const q = topicSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  const selfMatch = item.title.toLowerCase().includes(q);
+                  const childMatch = (item.children || []).some((c) => c.title.toLowerCase().includes(q));
+                  return selfMatch || childMatch;
+                })
+                .map((item, idx) => {
                 const isActive = item.url_path === currentPath;
                 const hasChildren = item.children && item.children.length > 0;
                 const isExpanded = Boolean(expandedSections[item.page_id]);
@@ -730,9 +889,8 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
         )}
 
         {/* Main Content Area */}
-        <main key={currentPath} className="flex-1 min-w-0 p-3 sm:p-6 lg:px-8 lg:py-8 overflow-x-hidden">
-          <div className="max-w-5xl mx-auto bg-white dark:bg-[#0d1424] rounded-2xl border border-slate-200/90 dark:border-slate-800/80 shadow-md shadow-slate-200/60 dark:shadow-2xl overflow-hidden">
-            <div className="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500" />
+        <main key={currentPath} className="flex-1 min-w-0 p-3 sm:p-6 lg:px-8 lg:py-8 overflow-x-hidden bg-white dark:bg-[#0B0F19]">
+          <div className="max-w-[860px] mx-auto bg-white dark:bg-[#0d1424] rounded-xl border border-[#E5E7EB] dark:border-slate-800/80 overflow-hidden">
             <div className="p-5 sm:p-8 lg:p-10">
           {/* Page Title Header */}
           <div className="mb-8 pb-6 border-b border-slate-200/80 dark:border-slate-800/80">
@@ -750,7 +908,7 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
                 Interactive Guide
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight mb-3">
+            <h1 className="font-editorial text-[28px] sm:text-[32px] font-semibold text-[#202124] dark:text-slate-100 leading-tight mb-3">
               {displayPageTitle}
             </h1>
             {seoDescription && (
@@ -766,6 +924,19 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             className="cms-page-body prose dark:prose-invert max-w-none"
             onClick={(e) => {
               const target = e.target as HTMLElement | null;
+              const tryBtn = target?.closest('.try-yourself-btn') as HTMLElement | null;
+              if (tryBtn) {
+                const rawLang = (
+                  tryBtn.getAttribute('data-lang') ||
+                  tryBtn.closest('[data-lang]')?.getAttribute('data-lang') ||
+                  'python'
+                ).toLowerCase();
+                const codeBlock = tryBtn.closest('.cms-code-block, .cms-code-block-wrapper');
+                const codeText = codeBlock?.querySelector('pre')?.textContent?.trim() || '';
+                openTryItModal(codeText, rawLang);
+                return;
+              }
+
               const openBtn = target?.closest('.open-codelab-btn') as HTMLElement | null;
               if (openBtn) {
                 const rawLang = (
@@ -822,8 +993,23 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
             {children}
           </div>
 
-          {/* Bottom Next / Prev Navigation Footer */}
-          <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+          {/* Mark Lesson Completed + Bottom Next / Prev Navigation Footer */}
+          <div className="mt-10 flex justify-center">
+            <button
+              type="button"
+              onClick={() => toggleTopicCompleted(currentPath)}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                isAuthenticated && completedPaths.includes(currentPath)
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+              }`}
+            >
+              <CheckCircle2 size={16} />
+              <span>{isAuthenticated && completedPaths.includes(currentPath) ? 'Topic Completed' : 'Mark Topic as Completed'}</span>
+            </button>
+          </div>
+
+          <div className="mt-8 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
             {resolvedPrevPage ? (
               <Link
                 to={resolvedPrevPage.url || resolvedPrevPage.path || "#"}
@@ -871,8 +1057,132 @@ export const CoursePageShell: React.FC<CoursePageShellProps> = ({
           </div>
           </div>
         </main>
+
+        {/* Right Sidebar: Course Progress, On This Page, & Try It Yourself */}
+        <aside className="hidden xl:block w-72 shrink-0 border-l border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-[#0b1120] p-4 space-y-5 sticky top-[110px] h-[calc(100vh-110px)] overflow-y-auto">
+          {/* Course Progress Card */}
+          {(() => {
+            const totalTopics = Math.max(1, flatNavItems.length);
+            const completedCount = flatNavItems.filter((n) => completedPaths.includes(n.url_path)).length;
+            const pct = Math.min(100, Math.round((completedCount / totalTopics) * 100));
+            return (
+              <div className="p-4 rounded-xl border border-[#E5E7EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/70 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-[#202124] dark:text-slate-200 uppercase tracking-wider">
+                    <BookOpen size={13} className="text-[#2563EB]" />
+                    <span>Course Progress</span>
+                  </span>
+                  <span className="text-[#2563EB] font-bold">{pct}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-[#2563EB] rounded-full transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p className="text-xs text-[#606060] dark:text-slate-400">
+                  {completedCount} of {flatNavItems.length || 1} topics completed
+                </p>
+                <div className="pt-1 flex items-start gap-2 text-[11px] text-[#606060] dark:text-slate-400">
+                  <Award size={14} className="text-[#2563EB] shrink-0 mt-0.5" />
+                  <span>Complete all topics in this course to master {displayCourseTitle}.</span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* On This Page TOC */}
+          {tocItems.length > 0 && (
+            <div className="p-4 rounded-xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] dark:text-slate-400">
+                On This Page
+              </div>
+              <nav className="flex flex-col gap-1.5">
+                {tocItems.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className={`text-xs leading-snug text-[#606060] dark:text-slate-300 hover:text-[#2563EB] transition-colors ${
+                      item.level === 'h3' ? 'pl-3' : 'font-medium'
+                    }`}
+                  >
+                    {item.text}
+                  </a>
+                ))}
+              </nav>
+            </div>
+          )}
+        </aside>
       </div>
+
+      {/* Inline Try It Yourself Runner Modal */}
+      {tryItOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-4 py-3 border-b border-[#E5E7EB] dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Terminal size={16} className="text-[#2563EB]" />
+                <span className="text-sm font-bold text-[#202124] dark:text-white">
+                  Try It Yourself — Live Sandbox
+                </span>
+                <select
+                  value={tryItLang}
+                  onChange={(e) => setTryItLang(e.target.value)}
+                  className="text-xs rounded-lg border border-[#E5E7EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 px-2 py-1 text-[#202124] dark:text-slate-200"
+                >
+                  <option value="python">Python</option>
+                  <option value="java">Java</option>
+                  <option value="c">C</option>
+                  <option value="cpp">C++</option>
+                  <option value="javascript">JavaScript</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleRunTryIt()}
+                  disabled={tryItRunning}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {tryItRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                  <span>{tryItRunning ? 'Running...' : 'Run Code'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTryItOpen(false)}
+                  className="p-1.5 rounded-lg text-[#606060] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="Close sandbox"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 space-y-3 overflow-y-auto flex-1">
+              <textarea
+                rows={12}
+                value={tryItCode}
+                onChange={(e) => setTryItCode(e.target.value)}
+                spellCheck={false}
+                className="w-full rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-slate-950 text-slate-100 font-mono text-xs p-3.5 leading-relaxed focus:outline-none focus:border-[#2563EB]"
+              />
+              {(tryItOutput !== null || tryItError !== null) && (
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs font-mono">
+                  <div className="text-slate-400 mb-1 font-semibold">Output</div>
+                  {tryItOutput && <pre className="text-emerald-400 whitespace-pre-wrap">{tryItOutput}</pre>}
+                  {tryItError && <pre className="text-red-400 whitespace-pre-wrap">{tryItError}</pre>}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+    </Layout>
   );
 };
 export default CoursePageShell;

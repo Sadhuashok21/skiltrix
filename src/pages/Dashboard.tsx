@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { useAuth } from "../auth"
 import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import { mapCourse } from "../data/apiAdapters"
 import { TechIcon } from "../components/TechIcons"
 import { getUserLevelInfo, calculateDynamicStreak } from "../utils/levelSystem"
 import { getStreakData } from "../api/tutorialsApi"
+import { getSmartRecommendations } from "../api/ecosystem"
 import {
   CheckCircle2,
   BarChart3,
@@ -119,7 +122,51 @@ const recommended = [
 ]
 
 export default function Dashboard() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
   const { courses: apiCourses, problems, quizzes, videos, enrollments, badges: apiBadges, profile, progress, activity } = useSkiltrixData()
+  const [ecoRecs, setEcoRecs] = useState<any | null>(null)
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    void getSmartRecommendations()
+      .then((res) => {
+        if (res?.status) setEcoRecs(res)
+      })
+      .catch(() => {})
+  }, [isAuthenticated])
+
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 rounded-2xl p-8 space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] flex items-center justify-center mx-auto">
+            <Trophy className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#202124] dark:text-white">
+            Sign in to view your learning dashboard
+          </h1>
+          <p className="text-sm text-[#606060] dark:text-slate-400">
+            Track your daily streak, XP points, enrolled courses, and quiz progress by signing in to your SkilTrix account.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login"
+              className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/signup"
+              className="px-5 py-2.5 rounded-xl bg-[#F5F5F5] dark:bg-slate-800 hover:bg-[#E5E7EB] text-[#202124] dark:text-slate-200 text-sm font-semibold transition-colors"
+            >
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const levelInfo = getUserLevelInfo(progress, profile)
   const currentStreak = calculateDynamicStreak(progress, profile, activity)
   const courses = enrollments.map((item) => mapCourse(item.course, item.progress_percent))
@@ -160,7 +207,7 @@ export default function Dashboard() {
         <div>
           <h1
             className="text-2xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Welcome back, {displayName}
           </h1>
@@ -213,7 +260,7 @@ export default function Dashboard() {
             </div>
             <div
               className={`text-2xl font-extrabold ${s.color} mb-0.5`}
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               {s.value}
             </div>
@@ -230,7 +277,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <h2
                 className="font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Continue Learning
               </h2>
@@ -258,7 +305,7 @@ export default function Dashboard() {
                         <h3
                           className="text-sm font-semibold text-slate-900 truncate group-hover:text-indigo-600"
                           style={{
-                            fontFamily: "'Plus Jakarta Sans', sans-serif",
+                            fontFamily: "var(--font-interface)",
                           }}
                         >
                           {course.title}
@@ -301,7 +348,7 @@ export default function Dashboard() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h2
               className="font-bold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Recommended For You
             </h2>
@@ -324,7 +371,7 @@ export default function Dashboard() {
                     </div>
                     <p
                       className="text-sm font-semibold text-slate-900 group-hover:text-indigo-700 leading-tight"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                      style={{ fontFamily: "var(--font-interface)" }}
                     >
                       {r.title}
                     </p>
@@ -335,11 +382,49 @@ export default function Dashboard() {
             </div>
           </div>
 
+          {/* Ecosystem Completion Celebrations & Next Steps */}
+          {ecoRecs && ((ecoRecs.celebrations || []).length > 0 || (ecoRecs.recommended_projects || []).length > 0) && (
+            <div className="bg-white rounded-xl border border-blue-200 p-5 space-y-4">
+              {(ecoRecs.celebrations || []).slice(0, 2).map((cel: any, idx: number) => (
+                <div key={idx} className="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                  <div className="text-sm font-bold text-slate-900">{cel.headline}</div>
+                  <div className="text-xs text-slate-600 mt-0.5">{cel.next_step_text}</div>
+                  {cel.missing_prerequisites?.length > 0 && (
+                    <div className="text-[11px] text-amber-700 mt-1">
+                      Prerequisite required first: {cel.missing_prerequisites.join(", ")}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <Link to={`/courses/${cel.recommended_course_id}`} className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">
+                      Start {cel.recommended_course_name}
+                    </Link>
+                    <Link to="/projects" className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold">
+                      View Related Projects
+                    </Link>
+                  </div>
+                </div>
+              ))}
+              {(ecoRecs.recommended_projects || []).length > 0 && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Recommended Projects</h3>
+                  <div className="space-y-2">
+                    {ecoRecs.recommended_projects.slice(0, 3).map((pr: any) => (
+                      <Link key={pr.project_id} to={`/projects/${pr.slug || pr.project_id}`} className="flex items-center justify-between p-2.5 rounded-lg border border-slate-100 hover:border-blue-300 text-xs font-semibold text-slate-800">
+                        <span>{pr.title}</span>
+                        <span className="text-[#2563EB]">Build →</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Recent Activity */}
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h2
               className="font-bold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Recent Activity
             </h2>
@@ -373,7 +458,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <h2
                 className="font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Today's Goals
               </h2>
@@ -452,7 +537,7 @@ export default function Dashboard() {
             </div>
             <div
               className="text-3xl font-extrabold mb-1"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               {levelInfo.formattedTotalXp}
             </div>
@@ -470,7 +555,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <h2
                 className="font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Badges
               </h2>
@@ -506,7 +591,7 @@ export default function Dashboard() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h2
               className="font-bold text-slate-900 mb-3"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Quick Access
             </h2>

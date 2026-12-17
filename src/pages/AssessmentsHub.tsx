@@ -120,7 +120,7 @@ const DIFFICULTY_BADGE: Record<string, string> = {
 
 export default function AssessmentsHub() {
   const navigate = useNavigate()
-  const { login } = useAuth()
+  const { login, isAuthenticated } = useAuth()
   const [activeTab, setActiveTab] = useState<HubTab>("all")
   const [assessments, setAssessments] = useState<CodingAssessmentItem[]>([])
   const [submissions, setSubmissions] = useState<CodingSubmissionRecord[]>([])
@@ -439,12 +439,6 @@ export default function AssessmentsHub() {
                   >
                     Sign In
                   </button>
-                  <Link
-                    to="/placement-preparation"
-                    className="underline font-semibold text-xs"
-                  >
-                    Placement Prep
-                  </Link>
                 </div>
               </div>
             )}
@@ -596,9 +590,14 @@ export default function AssessmentsHub() {
                         <div className="flex items-center gap-2">
                           <button
                             disabled={!canStart && !isCompleted}
-                            onClick={() =>
-                              navigate(`/assessments/coding/${slugifySeo(asmt.title) || asmt.assessment_id}`)
-                            }
+                            onClick={() => {
+                              const targetPath = `/assessments/coding/${slugifySeo(asmt.title) || asmt.assessment_id}`
+                              if (!isAuthenticated) {
+                                navigate("/login", { state: { from: targetPath } })
+                                return
+                              }
+                              navigate(targetPath)
+                            }}
                             className={`flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
                               isInProgress
                                 ? "bg-amber-600 hover:bg-amber-700 text-white"

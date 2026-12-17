@@ -364,7 +364,7 @@ export default function RoadmapCanvasRoad({
                     fill="#FFFFFF"
                     fontWeight="bold"
                     fontSize="13"
-                    fontFamily="'Plus Jakarta Sans', sans-serif"
+                    fontFamily="var(--font-interface)"
                   >
                     {String(stage.stage_number).padStart(2, "0")}
                   </text>
@@ -389,7 +389,7 @@ export default function RoadmapCanvasRoad({
                     fontWeight="800"
                     fontSize="10"
                     letterSpacing="0.05em"
-                    fontFamily="'Plus Jakarta Sans', sans-serif"
+                    fontFamily="var(--font-interface)"
                   >
                     {stage.badge_text || `STEP ${String(stage.stage_number).padStart(2, "0")}`}
                   </text>

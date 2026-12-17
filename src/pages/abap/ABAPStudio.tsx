@@ -1668,7 +1668,7 @@ START-OF-SELECTION.
               onMount={handleEditorDidMount}
               options={{
                 fontSize: 13,
-                fontFamily: "'Fira Code', 'Consolas', 'Courier New', monospace",
+                fontFamily: "var(--font-code)",
                 fontLigatures: true,
                 minimap: { enabled: true },
                 automaticLayout: true,

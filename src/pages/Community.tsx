@@ -133,7 +133,7 @@ function DiscussionCard({ d, onAction }: { d: DiscussionCardData; onAction?: () 
 
       <h3
         className="text-base font-bold text-slate-900 mb-2 hover:text-indigo-600 cursor-pointer transition-colors"
-        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+        style={{ fontFamily: "var(--font-interface)" }}
       >
         {d.question}
       </h3>
@@ -364,7 +364,7 @@ export default function Community() {
           </nav>
           <h1
             className="text-3xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Learn Together
           </h1>
@@ -401,7 +401,7 @@ export default function Community() {
             <div className="flex items-center justify-between mb-5">
               <h2
                 className="text-lg font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 New Discussion Post
               </h2>
@@ -490,7 +490,7 @@ export default function Community() {
             <div className="flex items-center gap-2 mb-1">
               <h3
                 className="font-bold text-lg"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Today's Contribution
               </h3>
@@ -546,7 +546,7 @@ export default function Community() {
                 <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800/40 flex items-center justify-center mx-auto mb-3 text-indigo-600 dark:text-indigo-400">
                   <MessageSquare className="w-7 h-7" />
                 </div>
-                <h4 className="text-base font-bold text-slate-800 dark:text-slate-100 mb-1.5" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                <h4 className="text-base font-bold text-slate-800 dark:text-slate-100 mb-1.5" style={{ fontFamily: "var(--font-interface)" }}>
                   {activeTag === "All"
                     ? "There are no discussions added yet"
                     : `There are no discussions added for ${activeTag} yet`}
@@ -578,7 +578,7 @@ export default function Community() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h3
               className="font-bold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Community Today
             </h3>
@@ -608,7 +608,7 @@ export default function Community() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h3
               className="font-bold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Top Contributors
             </h3>
@@ -654,7 +654,7 @@ export default function Community() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h3
               className="font-bold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Popular Tags
             </h3>

@@ -476,7 +476,7 @@ export default function FirmwareIDE() {
                 onChange={handleEditorChange}
                 options={{
                   fontSize: 13,
-                  fontFamily: "Fira Code, Menlo, Monaco, 'Courier New', monospace",
+                  fontFamily: "var(--font-code)",
                   minimap: { enabled: true },
                   scrollBeyondLastLine: false,
                   wordWrap: "on",

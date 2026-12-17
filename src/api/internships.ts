@@ -15,8 +15,16 @@ export interface ApiInternship {
   company?: ApiCompany
   company_name?: string
   company_image?: string
+  company_image_url?: string
   is_paid: boolean
   type: string
+  role_type?: string
+  eligibility?: string
+  salary_package?: string
+  skills?: string[]
+  description?: string
+  basic_qualities?: string
+  preferred_qualities?: string
   location: string
   deadline: string
   price: number

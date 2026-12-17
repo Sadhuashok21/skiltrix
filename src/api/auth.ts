@@ -22,6 +22,9 @@ export const getGlobalSignInUrl = (returnTo?: string) => {
   } catch {
     safeReturnTo = "/"
   }
+  if (/^\/(login|signup|auth)(\/|\?|$)/i.test(safeReturnTo)) {
+    safeReturnTo = "/"
+  }
   try {
     sessionStorage.setItem("sso_return_to", safeReturnTo)
   } catch {

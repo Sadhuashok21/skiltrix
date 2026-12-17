@@ -1,11 +1,13 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams, useNavigate } from "react-router-dom"
 import { BookOpen, Check, Clock, Lock, Play, UserRound, ShieldCheck, CreditCard, Sparkles, AlertCircle } from "lucide-react"
 import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import { enrollCourse, verifyEnrollmentPayment, cancelEnrollmentPayment } from "../api/courses"
+import { getCourseEcosystemMeta } from "../api/ecosystem"
 import { getGlobalSignInUrl } from "../api/auth"
 import { getStImageUrl } from "../utils/cdn"
 import { renderInlineMarkdown } from "../utils/markdownRenderer"
+import { recordWatchHistory } from "../utils/learningStore"
 
 declare global {
   interface Window {
@@ -20,14 +22,37 @@ export default function CourseDetail() {
   const [error, setError] = useState("")
   const [successMessage, setSuccessMessage] = useState("")
   const [enrolling, setEnrolling] = useState(false)
+  const [ecoMeta, setEcoMeta] = useState<any | null>(null)
   const course = courses.find((item) => item.course_id === id)
   const enrollment = enrollments.find((item) => item.course.course_id === id)
 
-  // Assigned videos fallback if explicit course modules are not defined in CMS
+  useEffect(() => {
+    if (!course?.course_id) return
+    void getCourseEcosystemMeta(course.course_id)
+      .then((res) => {
+        if (res?.status && res.meta) setEcoMeta(res.meta)
+      })
+      .catch(() => {})
+  }, [course?.course_id])
+
+  useEffect(() => {
+    if (!course?.course_id) return
+    recordWatchHistory({
+      key: `course:${course.course_id}`,
+      kind: "course",
+      id: course.course_id,
+      title: course.name,
+      subtitle: `${course.instructor_name || "SkilTrix Faculty"} • ${course.type || "Course"}`,
+      to: `/courses/${course.course_id}`,
+      thumb: course.image,
+    })
+  }, [course?.course_id, course?.name, course?.instructor_name, course?.type, course?.image])
+
+  // Assigned videos fallback if explicit course modules are not defined
   const assignedVideos = (course as any)?.videos?.length
     ? (course as any).videos
     : videos.filter(
-        (v) => v.course === id || v.course === course?.course_id || v.course_name?.toLowerCase() === course?.name?.toLowerCase()
+        (v) => v.course === id || v.course === course?.course_id
       )
 
   const hasModuleLessons = (course?.modules ?? []).some((m) => m.lessons?.length > 0)
@@ -180,52 +205,52 @@ export default function CourseDetail() {
 
       <section className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div>
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E5E7EB] dark:border-slate-800 overflow-hidden shadow-xs">
             {getStImageUrl(course.image) && <img src={getStImageUrl(course.image)} alt={course.name} className="w-full h-64 object-cover" />}
             <div className="p-6 md:p-8">
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-xs uppercase tracking-widest text-indigo-600 font-bold bg-indigo-50 px-2.5 py-1 rounded-full">{course.type || "Course"}</span>
+                <span className="text-xs uppercase tracking-widest text-[#1E40AF] dark:text-blue-300 font-bold bg-[#EFF6FF] dark:bg-blue-950/60 px-2.5 py-1 rounded-full">{course.type || "Course"}</span>
                 {isPaid ? (
-                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/60 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-amber-600" /> Premium Course
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1 rounded-full border border-amber-200/60 dark:border-amber-800/50 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Premium Course
                   </span>
                 ) : (
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/60">Free Access</span>
+                  <span className="text-xs font-bold text-[#1E40AF] dark:text-blue-300 bg-[#EFF6FF] dark:bg-blue-950/50 px-2.5 py-1 rounded-full border border-[#2563EB]/30">Free Access</span>
                 )}
               </div>
-              <h1 className="text-3xl font-extrabold text-slate-900 mb-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{course.name}</h1>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#202124] dark:text-white mb-4" style={{ fontFamily: "var(--font-interface)" }}>{course.name}</h1>
               {course.modules?.some((module) => module.description) && (
-                <p className="text-slate-600 leading-relaxed">{renderInlineMarkdown(course.modules.map((module) => module.description).filter(Boolean).join(" "))}</p>
+                <p className="text-[#606060] dark:text-slate-300 leading-relaxed">{renderInlineMarkdown(course.modules.map((module) => module.description).filter(Boolean).join(" "))}</p>
               )}
-              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500 mt-6 pt-6 border-t border-slate-100">
-                <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-indigo-600" />{lessons.length} lessons</span>
-                <span className="inline-flex items-center gap-2"><Clock className="w-4 h-4 text-indigo-600" />{Math.round(lessons.reduce((seconds, lesson: any) => seconds + (lesson.duration_seconds || (lesson.duration_minutes ? lesson.duration_minutes * 60 : 0)), 0) / 60)} minutes</span>
-                {course.instructor_name && <span className="inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-indigo-600" />{course.instructor_name}</span>}
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#606060] dark:text-slate-400 mt-6 pt-6 border-t border-[#E5E7EB] dark:border-slate-800">
+                <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#2563EB]" />{lessons.length} lessons</span>
+                <span className="inline-flex items-center gap-2"><Clock className="w-4 h-4 text-[#2563EB]" />{Math.round(lessons.reduce((seconds, lesson: any) => seconds + (lesson.duration_seconds || (lesson.duration_minutes ? lesson.duration_minutes * 60 : 0)), 0) / 60)} minutes</span>
+                {course.instructor_name && <span className="inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-[#2563EB]" />{course.instructor_name}</span>}
               </div>
             </div>
           </div>
 
           <section className="mt-8">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-slate-900">Course Syllabus &amp; Modules</h2>
-              <span className="text-xs text-slate-400 font-medium">{displayModules.length} modules &bull; {lessons.length} lessons</span>
+              <h2 className="text-xl font-bold text-[#202124] dark:text-white">Course Syllabus &amp; Modules</h2>
+              <span className="text-xs text-[#606060] dark:text-slate-400 font-medium">{displayModules.length} modules &bull; {lessons.length} lessons</span>
             </div>
             {displayModules.length ? (
               <div className="space-y-4">
                 {displayModules.map((module, mIdx) => (
-                  <article key={module.module_id} className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                    <div className="p-4 bg-slate-50/50 border-b border-slate-100">
+                  <article key={module.module_id} className="bg-white dark:bg-slate-900 rounded-xl border border-[#E5E7EB] dark:border-slate-800 overflow-hidden shadow-xs">
+                    <div className="p-4 bg-[#F5F5F5]/70 dark:bg-slate-800/50 border-b border-[#E5E7EB] dark:border-slate-800">
                       <div className="flex items-center justify-between gap-3">
-                        <h3 className="font-semibold text-slate-900 text-sm">
-                          <span className="text-indigo-600 mr-2 font-mono">Module {mIdx + 1}:</span>
+                        <h3 className="font-semibold text-[#202124] dark:text-white text-sm">
+                          <span className="text-[#2563EB] mr-2 font-mono">Module {mIdx + 1}:</span>
                           {module.title}
                         </h3>
-                        <span className="text-xs text-slate-400 font-medium">{module.lessons?.length ?? 0} lessons</span>
+                        <span className="text-xs text-[#606060] dark:text-slate-400 font-medium">{module.lessons?.length ?? 0} lessons</span>
                       </div>
-                      {module.description && <p className="text-xs text-slate-500 mt-1">{renderInlineMarkdown(module.description)}</p>}
+                      {module.description && <p className="text-xs text-[#606060] dark:text-slate-400 mt-1">{renderInlineMarkdown(module.description)}</p>}
                     </div>
                     {module.lessons?.length ? (
-                      <ul className="divide-y divide-slate-100">
+                      <ul className="divide-y divide-[#E5E7EB] dark:divide-slate-800">
                         {module.lessons.map((lesson: any) => {
                           const canAccess = enrollment || lesson.is_free_preview || !isPaid
                           return (
@@ -240,23 +265,23 @@ export default function CourseDetail() {
                               }}
                               className={`px-4 py-3 flex items-center gap-3 text-sm transition-colors ${
                                 canAccess
-                                  ? "cursor-pointer hover:bg-indigo-50/60 group"
+                                  ? "cursor-pointer hover:bg-[#EFF6FF]/60 dark:hover:bg-blue-950/30 group"
                                   : "opacity-80"
                               }`}
                             >
                               {canAccess ? (
-                                <Play className="w-4 h-4 text-emerald-500 shrink-0 group-hover:scale-110 transition-transform" />
+                                <Play className="w-4 h-4 text-[#2563EB] shrink-0 group-hover:scale-110 transition-transform" />
                               ) : (
                                 <Lock className="w-4 h-4 text-slate-400 shrink-0" />
                               )}
-                              <span className={`flex-1 ${canAccess ? "text-slate-800 font-medium group-hover:text-indigo-600" : "text-slate-500"}`}>{lesson.title}</span>
+                              <span className={`flex-1 ${canAccess ? "text-[#202124] dark:text-slate-200 font-medium group-hover:text-[#2563EB]" : "text-slate-500"}`}>{lesson.title}</span>
                               {lesson.duration ? (
-                                <span className="text-xs text-slate-400 font-mono font-medium">{lesson.duration}</span>
+                                <span className="text-xs text-[#606060] dark:text-slate-400 font-mono font-medium">{lesson.duration}</span>
                               ) : lesson.duration_minutes > 0 ? (
-                                <span className="text-xs text-slate-400">{lesson.duration_minutes} min</span>
+                                <span className="text-xs text-[#606060] dark:text-slate-400">{lesson.duration_minutes} min</span>
                               ) : null}
                               {lesson.is_free_preview && !enrollment && isPaid && (
-                                <span className="text-[10px] uppercase tracking-wide bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded">Preview</span>
+                                <span className="text-[10px] uppercase tracking-wide bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1E40AF] dark:text-blue-300 font-semibold px-2 py-0.5 rounded">Preview</span>
                               )}
                               {!canAccess && (
                                 <span className="text-[10px] text-slate-400 font-medium">Locked</span>
@@ -266,23 +291,88 @@ export default function CourseDetail() {
                         })}
                       </ul>
                     ) : (
-                      <p className="p-4 text-sm text-slate-400">No lessons published in this module.</p>
+                      <p className="p-4 text-sm text-[#606060] dark:text-slate-400">No lessons published in this module.</p>
                     )}
                   </article>
                 ))}
               </div>
             ) : (
-              <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-500">Course modules have not been published yet.</div>
+              <div className="bg-white dark:bg-slate-900 border border-dashed border-[#E5E7EB] dark:border-slate-700 rounded-xl p-8 text-center text-[#606060] dark:text-slate-400">Course modules have not been published yet.</div>
             )}
           </section>
+
+          {/* Ecosystem Connections & Next-Step Recommendations */}
+          {ecoMeta && (
+            (ecoMeta.technologies?.length > 0 ||
+              ecoMeta.prerequisites?.length > 0 ||
+              ecoMeta.learning_paths?.length > 0 ||
+              ecoMeta.projects?.length > 0 ||
+              ecoMeta.recommended_next_courses?.length > 0) && (
+              <section className="rounded-2xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+                {(enrollment?.progress_percent || 0) >= 100 && ecoMeta.recommended_next_courses?.length > 0 && (
+                  <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-2">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white">
+                      Congratulations! You completed {course.name}.
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Ready for the next step? Continue with {ecoMeta.recommended_next_courses[0].name} or build a related project.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Link
+                        to={`/courses/${ecoMeta.recommended_next_courses[0].course_id}`}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
+                      >
+                        Start {ecoMeta.recommended_next_courses[0].name}
+                      </Link>
+                      {ecoMeta.projects?.[0] && (
+                        <Link
+                          to={`/projects/${ecoMeta.projects[0].slug}`}
+                          className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold"
+                        >
+                          View Related Projects
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {ecoMeta.technologies?.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Technologies Covered</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {ecoMeta.technologies.map((t: any) => (
+                        <span key={t.tech_id} className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
+                          {t.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {ecoMeta.projects?.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">What You Can Build</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {ecoMeta.projects.map((pr: any) => (
+                        <Link key={pr.project_id} to={`/projects/${pr.slug}`} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <span>{pr.title}</span>
+                          <span className="text-[#2563EB] capitalize">{pr.difficulty}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )
+          )}
         </div>
 
         {/* Enrollment & Checkout Aside Card */}
-        <aside className="bg-white rounded-2xl border border-slate-200 p-6 lg:sticky lg:top-6 shadow-sm">
-          <div className="border-b border-slate-100 pb-4 mb-4">
-            <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Course Access</span>
+        <aside className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E5E7EB] dark:border-slate-800 p-6 lg:sticky lg:top-20 shadow-xs">
+          <div className="border-b border-[#E5E7EB] dark:border-slate-800 pb-4 mb-4">
+            <span className="text-xs text-[#606060] dark:text-slate-400 uppercase tracking-wider font-semibold">Course Access</span>
             <div className="mt-1 flex items-baseline flex-wrap gap-2">
-              <h2 className="font-extrabold text-slate-900 text-3xl">
+              <h2 className="font-extrabold text-[#202124] dark:text-white text-3xl">
                 {isPaid ? `₹${course.price.toLocaleString("en-IN")}` : "Free"}
               </h2>
               {isPaid && comparePrice > course.price && (
@@ -291,7 +381,7 @@ export default function CourseDetail() {
                 </span>
               )}
               {isPaid && discountPercent > 0 && (
-                <span className="text-xs text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded-full">
+                <span className="text-xs text-blue-700 font-bold bg-emerald-100 px-2 py-0.5 rounded-full">
                   {Math.round(discountPercent)}% OFF
                 </span>
               )}
@@ -328,7 +418,7 @@ export default function CourseDetail() {
 
           <div>
             {enrollment ? (
-              <div className="w-full inline-flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold py-3.5 rounded-xl text-sm">
+              <div className="w-full inline-flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 text-blue-700 font-semibold py-3.5 rounded-xl text-sm">
                 <Check className="w-4 h-4" /> Enrolled &bull; {enrollment.progress_percent}% completed
               </div>
             ) : (

@@ -411,7 +411,7 @@ export default function ABAPCompilerLanding() {
                   onMount={handleEditorDidMount}
                   options={{
                     fontSize: 13,
-                    fontFamily: "'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace",
+                    fontFamily: "var(--font-code)",
                     fontLigatures: true,
                     tabSize: 2,
                     automaticLayout: true,

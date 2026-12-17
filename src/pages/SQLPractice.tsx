@@ -69,7 +69,7 @@ export default function SQLPractice() {
           </div>
           <h1
             className="text-3xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             SQL Coding & Query Practice
           </h1>

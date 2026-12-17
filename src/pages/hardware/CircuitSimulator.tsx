@@ -28,6 +28,7 @@ import {
   ArrowLeft,
   Sliders,
   Sparkles,
+  Lightbulb,
   ChevronDown,
   ChevronUp,
   Layers,
@@ -1827,7 +1828,7 @@ export default function CircuitSimulator() {
                     onChange={(val) => setCode(val ?? "")}
                     options={{
                       fontSize: 12.5,
-                      fontFamily: "Fira Code, Consolas, monospace",
+                      fontFamily: "var(--font-code)",
                       minimap: { enabled: false },
                       scrollBeyondLastLine: false,
                       automaticLayout: true,
@@ -2193,8 +2194,9 @@ export default function CircuitSimulator() {
                     Reset to Default Route
                   </button>
                 )}
-                <p className="text-[10px] text-slate-500 leading-tight">
-                  💡 Drag the wire handle on canvas or use Arrow keys to move. Drag the blue end circles to reconnect pins.
+                <p className="text-[10px] text-slate-500 leading-tight flex items-start gap-1.5">
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                  <span>Drag the wire handle on canvas or use Arrow keys to move. Drag the blue end circles to reconnect pins.</span>
                 </p>
               </div>
 

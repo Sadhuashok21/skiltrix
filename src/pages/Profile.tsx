@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from "react"
-import { Link } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import { mapCourse } from "../data/apiAdapters"
-import { updateProfile } from "../api/profile"
+import { getPublicProfile, updateProfile } from "../api/profile"
 import { getGlobalSignInUrl } from "../api/auth"
 import { TechIcon } from "../components/TechIcons"
 import { getUserLevelInfo, calculateDynamicStreak } from "../utils/levelSystem"
@@ -36,9 +36,11 @@ import {
   FolderHeart,
   Layers,
   Film,
+  Share2,
 } from "lucide-react"
 
-const tabs = ["Overview", "Courses", "Achievements", "Activity", "Saved"]
+const ownerTabs = ["Overview", "Courses", "Achievements", "Activity", "Saved"]
+const publicTabs = ["Overview", "Courses", "Achievements", "Activity"]
 
 interface CustomGoal {
   id: string
@@ -47,20 +49,84 @@ interface CustomGoal {
 }
 
 export default function Profile() {
+  const { userId: routeUserId } = useParams<{ userId?: string }>()
   const {
-    profile,
-    progress,
-    discussions,
-    enrollments,
-    badges: apiBadges,
-    activity,
+    profile: myProfile,
+    progress: myProgress,
+    discussions: myDiscussions,
+    enrollments: myEnrollments,
+    badges: myApiBadges,
+    activity: myActivity,
     refresh,
     videos,
     courses: catalogCourses,
   } = useSkiltrixData()
 
-  const isSignedIn = Boolean(localStorage.getItem("user_id"))
-  const courses = enrollments.map((item) => mapCourse(item.course, item.progress_percent))
+  const currentUserId = localStorage.getItem("user_id") || ""
+  const isSignedIn = Boolean(currentUserId)
+  const isPublicMode = Boolean(routeUserId && (!isSignedIn || routeUserId !== currentUserId))
+
+  const [publicData, setPublicData] = useState<Awaited<ReturnType<typeof getPublicProfile>> | null>(null)
+  const [publicLoading, setPublicLoading] = useState(false)
+  const [publicNotFound, setPublicNotFound] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+
+  useEffect(() => {
+    if (!isPublicMode || !routeUserId) {
+      setPublicData(null)
+      setPublicNotFound(false)
+      return
+    }
+    let active = true
+    setPublicLoading(true)
+    setPublicNotFound(false)
+    void getPublicProfile(routeUserId)
+      .then((res) => {
+        if (active) setPublicData(res)
+      })
+      .catch(() => {
+        if (active) setPublicNotFound(true)
+      })
+      .finally(() => {
+        if (active) setPublicLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [isPublicMode, routeUserId])
+
+  const profile = isPublicMode ? publicData?.profile : myProfile
+  const progress = isPublicMode
+    ? {
+        courses_enrolled: publicData?.stats?.courses_enrolled ?? 0,
+        courses_completed: publicData?.stats?.courses_completed ?? 0,
+        problems_solved: publicData?.stats?.problems_solved ?? 0,
+        quizzes_passed: publicData?.stats?.quizzes_passed ?? 0,
+        xp: publicData?.profile?.xp ?? 0,
+        streak: publicData?.profile?.streak ?? 0,
+      }
+    : myProgress
+  const discussionsCount = isPublicMode
+    ? (publicData?.stats?.discussions_count ?? 0)
+    : myDiscussions.length
+  const apiBadges = isPublicMode ? (publicData?.badges ?? []) : myApiBadges
+  const activity = isPublicMode ? (publicData?.activity ?? []) : myActivity
+
+  const courses = isPublicMode
+    ? (publicData?.courses ?? []).map((c) => ({
+        id: c.course_id,
+        title: c.name,
+        description: c.description || "",
+        progress: Number(c.progress_percent || 0),
+        category: "Course",
+        level: "All Levels",
+        duration: "",
+        lessonsCount: 0,
+        slug: c.course_id,
+        icon: "book",
+      }))
+    : myEnrollments.map((item) => mapCourse(item.course, item.progress_percent))
+
   const earnedNames = (profile?.earned_badges as string[] | undefined) ?? []
   const badges = apiBadges.map((badge) => ({
     name: String(badge.name ?? "Badge"),
@@ -76,6 +142,8 @@ export default function Profile() {
     color: "bg-indigo-50 text-indigo-600",
   }))
 
+  const tabs = isPublicMode ? publicTabs : ownerTabs
+
   const [activeTab, setActiveTab] = useState("Overview")
   const [editing, setEditing] = useState(false)
   const [bio, setBio] = useState("")
@@ -83,7 +151,10 @@ export default function Profile() {
   const [profileError, setProfileError] = useState("")
   const [saving, setSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const bannerInputRef = useRef<HTMLInputElement | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => localStorage.getItem("skiltrix_custom_avatar"))
+  const [bannerUrl, setBannerUrl] = useState<string | null>(() => localStorage.getItem("skiltrix_custom_banner"))
+  const [uploadingMedia, setUploadingMedia] = useState<"avatar" | "banner" | null>(null)
 
   // User Skills with persistent storage
   const [skills, setSkills] = useState<string[]>(() => {
@@ -181,17 +252,83 @@ export default function Profile() {
     }
   }, [activeTab])
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
+  const compressImageToDataUrl = (file: File, maxWidth: number, quality = 0.84): Promise<string> =>
+    new Promise((resolve, reject) => {
       const reader = new FileReader()
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          setAvatarUrl(reader.result)
-          localStorage.setItem("skiltrix_custom_avatar", reader.result)
+      reader.onerror = () => reject(new Error("Failed to read image file."))
+      reader.onload = () => {
+        const img = new Image()
+        img.onerror = () => reject(new Error("Invalid image file."))
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1
+          const w = Math.max(1, Math.round(img.width * scale))
+          const h = Math.max(1, Math.round(img.height * scale))
+          const canvas = document.createElement("canvas")
+          canvas.width = w
+          canvas.height = h
+          const ctx = canvas.getContext("2d")
+          if (!ctx) {
+            resolve(String(reader.result || ""))
+            return
+          }
+          ctx.drawImage(img, 0, 0, w, h)
+          resolve(canvas.toDataURL("image/jpeg", quality))
         }
+        img.src = String(reader.result || "")
       }
       reader.readAsDataURL(file)
+    })
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    setUploadingMedia("avatar")
+    setProfileError("")
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 360, 0.85)
+      setAvatarUrl(dataUrl)
+      localStorage.setItem("skiltrix_custom_avatar", dataUrl)
+      await updateProfile({ avatar_url: dataUrl })
+      refresh()
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not update profile photo.")
+    } finally {
+      setUploadingMedia(null)
+    }
+  }
+
+  const handleBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    setUploadingMedia("banner")
+    setProfileError("")
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1400, 0.84)
+      setBannerUrl(dataUrl)
+      localStorage.setItem("skiltrix_custom_banner", dataUrl)
+      await updateProfile({ banner_url: dataUrl })
+      refresh()
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not update banner image.")
+    } finally {
+      setUploadingMedia(null)
+    }
+  }
+
+  const handleResetBanner = async () => {
+    setUploadingMedia("banner")
+    setProfileError("")
+    try {
+      setBannerUrl(null)
+      localStorage.removeItem("skiltrix_custom_banner")
+      await updateProfile({ banner_url: "" })
+      refresh()
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not reset banner.")
+    } finally {
+      setUploadingMedia(null)
     }
   }
 
@@ -282,7 +419,7 @@ export default function Profile() {
   const savedCoursesList = catalogCourses
     .filter((c) => savedCourseIds.includes(c.course_id))
     .map((c) => {
-      const enrollment = enrollments.find((e) => e.course?.course_id === c.course_id)
+      const enrollment = myEnrollments.find((e) => e.course?.course_id === c.course_id)
       return mapCourse(c, enrollment?.progress_percent ?? 0)
     })
 
@@ -293,9 +430,64 @@ export default function Profile() {
     setBio(String(profile?.bio ?? ""))
     const user = profile?.user as Record<string, unknown> | undefined
     setName([user?.name, user?.lastname].filter(Boolean).join(" ") || String(user?.username ?? "Learner"))
-  }, [profile])
+    const serverAvatar = typeof profile?.avatar_url === "string" ? profile.avatar_url.trim() : ""
+    const serverBanner = typeof profile?.banner_url === "string" ? profile.banner_url.trim() : ""
+    if (isPublicMode) {
+      setAvatarUrl(serverAvatar || null)
+      setBannerUrl(serverBanner || null)
+      if (Array.isArray(publicData?.skills) && publicData.skills.length > 0) {
+        setSkills(publicData.skills)
+      }
+      return
+    }
+    if (serverAvatar) {
+      setAvatarUrl(serverAvatar)
+      localStorage.setItem("skiltrix_custom_avatar", serverAvatar)
+    }
+    if (serverBanner) {
+      setBannerUrl(serverBanner)
+      localStorage.setItem("skiltrix_custom_banner", serverBanner)
+    }
+  }, [profile, isPublicMode, publicData])
 
-  if (!isSignedIn) {
+  const handleShareProfile = async () => {
+    const targetId = isPublicMode
+      ? routeUserId
+      : (String(userRecord?.user_id || userRecord?.username || currentUserId))
+    if (!targetId) return
+    const shareUrl = `${window.location.origin}/profile/${encodeURIComponent(targetId)}`
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopiedLink(true)
+      setTimeout(() => setCopiedLink(false), 2000)
+    } catch {
+      window.prompt("Copy public profile link:", shareUrl)
+    }
+  }
+
+  if (isPublicMode && publicLoading) {
+    return (
+      <main className="min-h-[60vh] grid place-items-center px-4 py-12">
+        <div className="text-sm text-slate-500">Loading public profile...</div>
+      </main>
+    )
+  }
+
+  if (isPublicMode && (publicNotFound || !profile)) {
+    return (
+      <main className="min-h-[60vh] grid place-items-center px-4 py-12">
+        <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <h1 className="text-2xl font-bold text-slate-900">Profile not found</h1>
+          <p className="mt-2 text-sm text-slate-600">This learner profile does not exist or could not be loaded.</p>
+          <Link to="/" className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
+            Back to Home
+          </Link>
+        </section>
+      </main>
+    )
+  }
+
+  if (!isPublicMode && !isSignedIn) {
     return (
       <main className="min-h-[60vh] grid place-items-center px-4 py-12">
         <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -332,35 +524,71 @@ export default function Profile() {
     <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-8">
       {/* Profile header */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden mb-6 shadow-sm">
-        {/* Cover */}
-        <div className="h-28 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 relative overflow-hidden">
-          <div className="absolute inset-0 opacity-15 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.4),transparent_50%)]" />
+        {/* Cover Banner */}
+        <div className="h-36 sm:h-44 bg-gradient-to-r from-[#0A66C2] via-blue-600 to-indigo-600 relative overflow-hidden group">
+          <input
+            type="file"
+            ref={bannerInputRef}
+            onChange={(e) => void handleBannerChange(e)}
+            accept="image/*"
+            className="hidden"
+          />
+          {bannerUrl ? (
+            <img src={bannerUrl} alt="Profile banner" className="w-full h-full object-cover" />
+          ) : (
+            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.45),transparent_55%)]" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-slate-950/15" />
+          {!isPublicMode && (
+            <div className="absolute top-3 right-3 flex items-center gap-2">
+              {bannerUrl && (
+                <button
+                  type="button"
+                  onClick={() => void handleResetBanner()}
+                  disabled={uploadingMedia === "banner"}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-950/60 hover:bg-slate-950/80 text-white text-xs font-medium backdrop-blur-sm transition-colors cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => bannerInputRef.current?.click()}
+                disabled={uploadingMedia === "banner"}
+                className="px-3 py-1.5 rounded-lg bg-slate-950/60 hover:bg-slate-950/80 text-white text-xs font-semibold backdrop-blur-sm flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>{uploadingMedia === "banner" ? "Updating..." : "Change Banner"}</span>
+              </button>
+            </div>
+          )}
         </div>
         <div className="px-6 pb-6">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-10 mb-5">
-            <div className="relative">
+            <div className="relative group">
               <input
                 type="file"
                 ref={fileInputRef}
-                onChange={handleAvatarChange}
+                onChange={(e) => void handleAvatarChange(e)}
                 accept="image/*"
                 className="hidden"
               />
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center text-white text-2xl font-extrabold border-4 border-white shadow-lg overflow-hidden">
+              <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-[#0A66C2] to-indigo-600 flex items-center justify-center text-white text-2xl font-extrabold border-4 border-white shadow-lg overflow-hidden">
                 {avatarUrl ? (
                   <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
                 ) : (
                   initials
                 )}
               </div>
-              {editing && (
+              {!isPublicMode && (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-0 right-0 w-7 h-7 bg-indigo-600 hover:bg-indigo-700 rounded-full flex items-center justify-center text-white border-2 border-white shadow-sm transition-colors cursor-pointer"
-                  title="Upload profile photo"
+                  disabled={uploadingMedia === "avatar"}
+                  className="absolute -bottom-1 -right-1 w-8 h-8 bg-[#0A66C2] hover:bg-blue-700 rounded-full flex items-center justify-center text-white border-2 border-white shadow-md transition-colors cursor-pointer"
+                  title="Change profile photo"
                 >
-                  <Camera className="w-3.5 h-3.5" />
+                  <Camera className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -370,12 +598,12 @@ export default function Profile() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="text-2xl font-extrabold text-slate-900 border-b-2 border-indigo-500 outline-none bg-transparent"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 />
               ) : (
                 <h1
                   className="text-2xl font-extrabold text-slate-900"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   {name}
                 </h1>
@@ -384,27 +612,37 @@ export default function Profile() {
                 @{String(userRecord?.username ?? "")}{profile?.created_at ? ` · Member since ${new Date(String(profile.created_at)).toLocaleDateString()}` : ""}
               </p>
             </div>
-            <div className="flex gap-2 self-start sm:self-auto">
+            <div className="flex flex-wrap gap-2 self-start sm:self-auto">
               <button
-                onClick={() => void toggleEditing()}
-                className={`px-4 py-2 text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  editing
-                    ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
-                    : "border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50"
-                }`}
+                type="button"
+                onClick={() => void handleShareProfile()}
+                className="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                {saving ? (
-                  "Saving…"
-                ) : editing ? (
-                  <>
-                    <Save className="w-4 h-4" /> Save Profile
-                  </>
-                ) : (
-                  <>
-                    <Edit3 className="w-4 h-4" /> Edit Profile
-                  </>
-                )}
+                {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4" />}
+                <span>{copiedLink ? "Link Copied!" : "Share Profile"}</span>
               </button>
+              {!isPublicMode && (
+                <button
+                  onClick={() => void toggleEditing()}
+                  className={`px-4 py-2 text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    editing
+                      ? "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
+                      : "border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {saving ? (
+                    "Saving…"
+                  ) : editing ? (
+                    <>
+                      <Save className="w-4 h-4" /> Save Profile
+                    </>
+                  ) : (
+                    <>
+                      <Edit3 className="w-4 h-4" /> Edit Profile
+                    </>
+                  )}
+                </button>
+              )}
 
               {profileError && <p className="text-xs text-red-600">{profileError}</p>}
             </div>
@@ -416,14 +654,14 @@ export default function Profile() {
               { label: "Courses", value: String(progress?.courses_enrolled ?? courses.length ?? 0), icon: BookOpen },
               { label: "Problems Solved", value: String(progress?.problems_solved ?? 0), icon: Code2 },
               { label: "Quizzes", value: String(progress?.quizzes_passed ?? 0), icon: Target },
-              { label: "Discussions", value: String(discussions.length), icon: MessageSquare },
+              { label: "Discussions", value: String(discussionsCount), icon: MessageSquare },
               { label: "Streak", value: `${dynamicStreak}d`, icon: Flame },
               { label: "Level", value: String(levelInfo.level), icon: Zap },
             ].map((s) => (
               <div key={s.label} className="text-center">
                 <div
                   className="text-lg font-extrabold text-slate-900 flex items-center justify-center gap-1"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   <span>{s.value}</span>
                   <s.icon
@@ -568,7 +806,7 @@ export default function Profile() {
             <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
               <h2
                 className="font-bold text-slate-900 mb-4"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Recent Activity
               </h2>
@@ -608,7 +846,7 @@ export default function Profile() {
               <div className="flex items-center justify-between mb-4">
                 <h2
                   className="font-bold text-slate-900"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   Enrolled Courses
                 </h2>
@@ -680,7 +918,7 @@ export default function Profile() {
               </div>
               <div
                 className="text-3xl font-extrabold mb-1"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {levelInfo.formattedTotalXp}
               </div>
@@ -701,7 +939,7 @@ export default function Profile() {
               <div className="flex items-center justify-between mb-3">
                 <h3
                   className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   <Trophy className="w-4 h-4 text-amber-500" /> Badges & Achievements
                 </h3>
@@ -765,7 +1003,7 @@ export default function Profile() {
               <div>
                 <h2
                   className="text-lg font-bold text-slate-900"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   My Enrolled Courses
                 </h2>
@@ -895,7 +1133,7 @@ export default function Profile() {
             <div>
               <h2
                 className="font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 All Badges & Achievements
               </h2>
@@ -923,7 +1161,7 @@ export default function Profile() {
                 </div>
                 <div
                   className="text-sm font-bold text-slate-900 mb-1"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   {b.name}
                 </div>
@@ -956,7 +1194,7 @@ export default function Profile() {
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <h2
             className="font-bold text-slate-900 mb-2"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Activity History
           </h2>
@@ -1001,7 +1239,7 @@ export default function Profile() {
               <div>
                 <h2
                   className="text-lg font-bold text-slate-900 flex items-center gap-2"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   <Bookmark className="w-5 h-5 text-indigo-600 fill-indigo-600" />
                   Saved Items & Bookmarks
@@ -1077,7 +1315,7 @@ export default function Profile() {
                   <div className="flex items-center justify-between mb-4">
                     <h3
                       className="font-bold text-slate-900 flex items-center gap-2 text-sm"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                      style={{ fontFamily: "var(--font-interface)" }}
                     >
                       <BookOpen className="w-4 h-4 text-indigo-600" />
                       Bookmarked Tutorial Lessons ({savedBookmarks.length})
@@ -1140,7 +1378,7 @@ export default function Profile() {
                   <div className="flex items-center justify-between mb-4">
                     <h3
                       className="font-bold text-slate-900 flex items-center gap-2 text-sm"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                      style={{ fontFamily: "var(--font-interface)" }}
                     >
                       <Film className="w-4 h-4 text-purple-600" />
                       Saved Video Lectures ({savedVideosList.length})
@@ -1212,7 +1450,7 @@ export default function Profile() {
                   <div className="flex items-center justify-between mb-4">
                     <h3
                       className="font-bold text-slate-900 flex items-center gap-2 text-sm"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                      style={{ fontFamily: "var(--font-interface)" }}
                     >
                       <GraduationCap className="w-4 h-4 text-emerald-600" />
                       Saved Courses ({savedCoursesList.length})

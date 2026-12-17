@@ -26,7 +26,7 @@
     "title": "Introduction to Android Studio",
     "slug": "introduction-to-android-studio",
     "urlPath": "/courses/android-studio/introduction-to-android-studio/",
-    "filePath": "skiltrix/src/generated-courses/android-studio/introduction-to-android-studio/index.tsx",
+    "filePath": "skiltrix\\src\\generated-courses\\android-studio\\introduction-to-android-studio\\index.tsx",
     "order": 0,
     "parentId": null,
     "prev": {
@@ -310,7 +310,7 @@
     "title": "How to Build an AI Chatbot in Android Studio Using Java and XML - Android Stuido SkilTrix",
     "slug": "how-to-build-an-ai-chatbot-in-android-studio-using-java-and-xml-android-stuido-skiltrix",
     "urlPath": "/courses/android-studio/how-to-build-an-ai-chatbot-in-android-studio-using-java-and-xml-android-stuido-skiltrix/",
-    "filePath": "skiltrix/src/generated-courses/android-studio/how-to-build-an-ai-chatbot-in-android-studio-using-java-and-xml-android-stuido-skiltrix/index.tsx",
+    "filePath": "skiltrix\\src\\generated-courses\\android-studio\\how-to-build-an-ai-chatbot-in-android-studio-using-java-and-xml-android-stuido-skiltrix\\index.tsx",
     "order": 1,
     "parentId": null,
     "prev": null,

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 import { getComments, createComment } from "../api/comments"
 import { likeVideo, recordVideoView, recordVideoShare, updateVideoDuration, completeVideo } from "../api/videos"
+import { getGlobalSignInUrl } from "../api/auth"
 import { useAuth } from "../auth"
 import { useSkiltrixData } from "../context/SkiltrixDataContext"
 import { Link, useNavigate } from "react-router-dom"
@@ -9,6 +10,8 @@ import VideoThumbnail from "../components/VideoThumbnail"
 import CodeBlock from "../components/CodeBlock"
 import { TechIcon } from "../components/TechIcons"
 import { getStImageUrl, getStVideoUrl, isPlaceholderStAsset } from "../utils/cdn"
+import { recordWatchHistory, toggleSavedItem } from "../utils/learningStore"
+import { slugifySeo } from "../utils/seo"
 import {
   ThumbsUp,
   ThumbsDown,
@@ -27,6 +30,8 @@ import {
   X,
   Play,
   RotateCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 
 export interface Video {
@@ -118,6 +123,25 @@ export default function InVideo({
   const { refresh } = useSkiltrixData()
   const completedIdsRef = useRef<Set<string>>(new Set())
   const activeVideo = selectedVideo || DEFAULT_VIDEOS[0]
+
+  useEffect(() => {
+    const vidId = String(activeVideo?.id || "")
+    if (!vidId || vidId === "default") return
+    const cSlug = slugifySeo(activeVideo.tag || "course") || "course"
+    const vSlug = slugifySeo(activeVideo.title) || vidId
+    recordWatchHistory({
+      key: `video:${vidId}`,
+      kind: "video",
+      id: vidId,
+      title: activeVideo.title,
+      subtitle: `${activeVideo.instructor} • ${activeVideo.tag}`,
+      to: `/videos/${cSlug}/${vSlug}`,
+      thumb: activeVideo.thumb,
+    })
+  }, [activeVideo?.id, activeVideo?.title, activeVideo?.instructor, activeVideo?.tag, activeVideo?.thumb])
+  const currentIndex = videos.findIndex((v) => String(v.id) === String(activeVideo.id))
+  const prevVideo = currentIndex > 0 ? videos[currentIndex - 1] : null
+  const nextVideo = currentIndex >= 0 && currentIndex < videos.length - 1 ? videos[currentIndex + 1] : null
 
   const handleVideoCompleted = () => {
     const vidId = String(activeVideo?.id || "")
@@ -216,19 +240,26 @@ export default function InVideo({
     setViewsCount(parsedViews)
     setShareCount(parsedShares)
 
-    // 2. Read liked & saved state from localStorage
-    try {
-      const likedList: string[] = JSON.parse(
-        localStorage.getItem("skiltrix_liked_videos") || "[]"
-      )
-      setLiked(likedList.includes(vidId))
-      const savedList: string[] = JSON.parse(
-        localStorage.getItem("skiltrix_saved_videos") || "[]"
-      )
-      setSaved(savedList.includes(vidId))
-    } catch {
+    // 2. Read liked & saved state only when signed in
+    const userSignedIn = isAuthenticated || Boolean(localStorage.getItem("skiltrix_access_token"))
+    if (!userSignedIn) {
       setLiked(false)
+      setDisliked(false)
       setSaved(false)
+    } else {
+      try {
+        const likedList: string[] = JSON.parse(
+          localStorage.getItem("skiltrix_liked_videos") || "[]"
+        )
+        setLiked(likedList.includes(vidId))
+        const savedList: string[] = JSON.parse(
+          localStorage.getItem("skiltrix_saved_videos") || "[]"
+        )
+        setSaved(savedList.includes(vidId))
+      } catch {
+        setLiked(false)
+        setSaved(false)
+      }
     }
 
     // 3. Record video view (once per browser session per video)
@@ -251,8 +282,16 @@ export default function InVideo({
     void loadLiveComments(vidId)
   }, [activeVideo?.id])
 
+  const requireSignIn = (): boolean => {
+    if (isAuthenticated || Boolean(localStorage.getItem("skiltrix_access_token"))) {
+      return true
+    }
+    window.location.assign(getGlobalSignInUrl(window.location.pathname + window.location.search))
+    return false
+  }
+
   const handleToggleLike = async () => {
-    if (!activeVideo?.id) return
+    if (!requireSignIn() || !activeVideo?.id) return
     const vidId = String(activeVideo.id)
     const nextLiked = !liked
 
@@ -284,7 +323,7 @@ export default function InVideo({
   }
 
   const handleToggleDislike = async () => {
-    if (!activeVideo?.id) return
+    if (!requireSignIn() || !activeVideo?.id) return
     const vidId = String(activeVideo.id)
     const nextDisliked = !disliked
     setDisliked(nextDisliked)
@@ -316,10 +355,11 @@ export default function InVideo({
   }
 
   const handleToggleSave = () => {
-    if (!activeVideo?.id) return
+    if (!requireSignIn() || !activeVideo?.id) return
     const vidId = String(activeVideo.id)
     const nextSaved = !saved
     setSaved(nextSaved)
+    toggleSavedItem(`video:${vidId}`)
     try {
       const stored: string[] = JSON.parse(
         localStorage.getItem("skiltrix_saved_videos") || "[]"
@@ -546,21 +586,46 @@ export default function InVideo({
         </div>
       )}
 
-      {/* Navigation Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-slate-400 mb-6">
-        <Link to="/" className="hover:text-indigo-600 transition-colors">
-          Home
-        </Link>
-        <span>/</span>
-        <button
-          onClick={onBackToList}
-          className="hover:text-indigo-600 transition-colors font-medium"
-        >
-          Videos
-        </button>
-        <span>/</span>
-        <span className="text-slate-700 truncate font-semibold">{activeVideo.title}</span>
-      </nav>
+      {/* Navigation Breadcrumb + Prev/Next Lesson */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <Link to="/" className="hover:text-[#2563EB] transition-colors">
+            Home
+          </Link>
+          <span>/</span>
+          <button
+            onClick={onBackToList}
+            className="hover:text-[#2563EB] transition-colors font-medium cursor-pointer"
+          >
+            Videos
+          </button>
+          <span>/</span>
+          <span className="text-[#202124] dark:text-slate-200 truncate font-semibold max-w-[260px] sm:max-w-md">{activeVideo.title}</span>
+        </nav>
+
+        {(prevVideo || nextVideo) && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!prevVideo}
+              onClick={() => prevVideo && onSelectVideo?.(prevVideo)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#E5E7EB] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#202124] dark:text-slate-200 hover:bg-[#F5F5F5] dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+            <button
+              type="button"
+              disabled={!nextVideo}
+              onClick={() => nextVideo && onSelectVideo?.(nextVideo)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <span>Next Lesson</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Main Grid: Player + Content and Sidebar */}
       <div className="grid lg:grid-cols-3 gap-8">
@@ -587,26 +652,26 @@ export default function InVideo({
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
               <h1
-                className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                className="text-xl sm:text-2xl font-extrabold text-[#202124] dark:text-white leading-snug"
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {activeVideo.title}
               </h1>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-xs bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1E40AF] dark:text-blue-300 border border-[#2563EB]/30 px-2.5 py-1 rounded-full font-semibold">
                   <TechIcon name={activeVideo.tag.toLowerCase()} className="w-3.5 h-3.5" />
                   <span>{activeVideo.tag}</span>
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 py-2 border-b border-slate-200">
-              <div className="flex items-center gap-3 text-sm text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-4 py-2.5 border-b border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center gap-3 text-sm text-[#606060] dark:text-slate-400">
                 <span>{formatDisplayCount(viewsCount)} views</span>
                 <span>•</span>
                 <span>{activeVideo.date || "Recently added"}</span>
                 <span>•</span>
-                <span className="text-emerald-600 font-medium">1080p HD Certified</span>
+                <span className="text-[#2563EB] font-medium">1080p HD Certified</span>
               </div>
 
               {/* Action Buttons: Like, Share, Save */}
@@ -614,10 +679,10 @@ export default function InVideo({
                 <button
                   type="button"
                   onClick={handleToggleLike}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all cursor-pointer ${
                     liked
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "bg-[#F5F5F5] dark:bg-slate-800 text-[#202124] dark:text-slate-200 hover:bg-[#EAEAEA] dark:hover:bg-slate-700"
                   }`}
                   title={liked ? "Unlike" : "Like"}
                 >
@@ -629,10 +694,10 @@ export default function InVideo({
                 <button
                   type="button"
                   onClick={handleToggleDislike}
-                  className={`flex items-center justify-center p-2 rounded-xl transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center p-2 rounded-full transition-colors cursor-pointer ${
                     disliked
-                      ? "bg-slate-800 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#202124] text-white dark:bg-white dark:text-[#0f0f0f]"
+                      : "bg-[#F5F5F5] dark:bg-slate-800 text-[#606060] dark:text-slate-300 hover:bg-[#EAEAEA] dark:hover:bg-slate-700"
                   }`}
                   title="Dislike"
                 >
@@ -641,10 +706,10 @@ export default function InVideo({
                 <button
                   type="button"
                   onClick={handleShare}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
                     copied
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "bg-[#F5F5F5] dark:bg-slate-800 text-[#202124] dark:text-slate-200 hover:bg-[#EAEAEA] dark:hover:bg-slate-700"
                   }`}
                   title="Share link"
                 >
@@ -654,10 +719,10 @@ export default function InVideo({
                 <button
                   type="button"
                   onClick={handleToggleSave}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all cursor-pointer ${
                     saved
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "bg-[#F5F5F5] dark:bg-slate-800 text-[#202124] dark:text-slate-200 hover:bg-[#EAEAEA] dark:hover:bg-slate-700"
                   }`}
                   title={saved ? "Saved" : "Save"}
                 >
@@ -909,7 +974,7 @@ export default function InVideo({
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
             <h3
               className="font-bold text-slate-900 text-base mb-4 flex items-center justify-between"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               <span>Discussion & Questions ({comments.length})</span>
               <span className="text-xs font-normal text-slate-500">
@@ -1122,7 +1187,7 @@ export default function InVideo({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3
                 className="font-bold text-slate-900 text-base"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Up Next Lessons
               </h3>

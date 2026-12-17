@@ -1,905 +1,599 @@
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { useSkiltrixData } from "../context/SkiltrixDataContext"
-import { mapCourse, type CourseCardData } from "../data/apiAdapters"
-import { getStImageUrl } from "../utils/cdn"
-import { TechIcon } from "../components/TechIcons"
-import PromoVideoModal from "../components/PromoVideoModal"
-import { getAllRoadmapsWithLocalProgress } from "../data/roadmapData"
-
 import {
-  Play,
+  PlaySquare,
   BookOpen,
-  Clock,
-  Star,
-  Terminal,
   Code2,
-  Target,
-  Compass,
+  Map as MapIcon,
   Briefcase,
-  BarChart3,
-  MessageSquare,
-  Trophy,
-  CheckCircle2,
-  HelpCircle,
-  Award,
+  Terminal,
+  ArrowRight,
   Flame,
   Sparkles,
-  ArrowRight,
-  Database,
-  Layers,
-  Zap,
-  Globe,
-  Check,
+  Award,
+  CheckCircle2,
+  Building2,
+  Calendar,
+  GraduationCap,
+  MapPin,
 } from "lucide-react"
+import { useSkiltrixData } from "../context/SkiltrixDataContext"
+import { useAuth } from "../auth"
+import { VideoMediaCard, CourseMediaCard, MediaCardSkeleton } from "../components/MediaCard"
+import { getAllRoadmapsWithLocalProgress } from "../data/roadmapData"
+import { useDocumentTitle } from "../hooks/useDocumentTitle"
+import { getEcoTechnologies } from "../api/ecosystem"
+import { buildJobSeoPath } from "./JobDetailPage"
 
-function ProgressBar({
-  value,
-  className = "",
-}: {
-  value: number
-  className?: string
-}) {
-  const safePercent = Math.max(0, Math.min(100, Number(value) || 0))
-  return (
-    <div
-      className={`h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden ${className}`}
-    >
-      <div
-        className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-        style={{ width: `${safePercent}%` }}
-      />
-    </div>
-  )
-}
-
-function DifficultyBadge({ level }: { level: string }) {
-  const styles: Record<string, string> = {
-    Beginner: "bg-green-100 text-green-700 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border dark:border-emerald-800/40",
-    Intermediate: "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 dark:border dark:border-amber-800/40",
-    Advanced: "bg-red-100 text-red-700 dark:bg-rose-950/60 dark:text-rose-400 dark:border dark:border-rose-800/40",
+function matchesCategory(textParts: (string | undefined)[], category: string): boolean {
+  if (category === "All") return true
+  const haystack = textParts.filter(Boolean).join(" ").toLowerCase()
+  const cat = category.toLowerCase()
+  if (cat === "programming") {
+    return /python|java|c\+\+|javascript|code|program|backend|frontend|sql|php|rust|go|abap|django/.test(haystack)
   }
-  return (
-    <span
-      className={`text-xs font-medium px-2 py-0.5 rounded-full ${styles[level] || "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
-    >
-      {level}
-    </span>
-  )
+  if (cat === "web development") {
+    return /web|html|css|javascript|react|node|django|php|frontend|fullstack/.test(haystack)
+  }
+  if (cat === "android development") {
+    return /android|kotlin|mobile|flutter|app/.test(haystack)
+  }
+  if (cat === "ai & machine learning") {
+    return /ai|ml|machine learning|deep learning|data science|neural|llm/.test(haystack)
+  }
+  if (cat === "dsa") {
+    return /dsa|data structure|algorithm|tree|graph|dp|leetcode|array|linked list/.test(haystack)
+  }
+  if (cat === "database") {
+    return /sql|mysql|postgres|database|dbms|mongo/.test(haystack)
+  }
+  if (cat === "cloud computing") {
+    return /cloud|aws|azure|docker|kubernetes|devops/.test(haystack)
+  }
+  if (cat === "interview preparation") {
+    return /interview|placement|aptitude|coding round|system design/.test(haystack)
+  }
+  return haystack.includes(cat)
 }
-
-function CourseCard({ course }: { course: CourseCardData }) {
-  return (
-    <Link
-      to={`/courses/${course.id}`}
-      className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-lg hover:border-indigo-200 dark:hover:border-indigo-700 transition-all duration-200"
-    >
-      <div className="relative h-36 overflow-hidden bg-slate-100 dark:bg-slate-800">
-        {getStImageUrl(course.image) ? (
-          <img
-            src={getStImageUrl(course.image)}
-            alt={course.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <TechIcon name={course.icon || course.technology} className="w-14 h-14 text-indigo-500 dark:text-indigo-400" />
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-        <div className="absolute bottom-3 left-3 flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-white/95 dark:bg-slate-900/90 p-1.5 flex items-center justify-center shadow">
-            <TechIcon name={course.icon || course.technology} className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          </div>
-          <DifficultyBadge level={course.difficulty} />
-        </div>
-      </div>
-      <div className="p-4">
-        <h3
-          className="font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors text-sm leading-snug mb-1"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-        >
-          {course.title}
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">
-          {course.description}
-        </p>
-        <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 mb-3">
-          <span className="flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            {course.duration || "Self-paced"}
-          </span>
-          <span className="flex items-center gap-1 text-amber-500 font-medium">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            {course.rating ? (typeof course.rating === "number" ? course.rating.toFixed(1) : course.rating) : "New"}
-          </span>
-        </div>
-        {course.progress > 0 ? (
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Progress</span>
-              <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                {course.progress}%
-              </span>
-            </div>
-            <ProgressBar value={course.progress} />
-          </div>
-        ) : (
-          <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 flex items-center gap-1">
-            Start course <ArrowRight className="w-3.5 h-3.5" />
-          </div>
-        )}
-      </div>
-    </Link>
-  )
-}
-
-const FEATURED_PRODUCTS = [
-  {
-    title: "SAP ABAP Compiler & Lab",
-    badge: "Flagship",
-    badgeColor: "bg-indigo-100 text-indigo-700",
-    desc: "In-browser ABAP compiler & simulator. Supports table declarations, OpenSQL joins, and ABAP Objects without SAP GUI.",
-    link: "/compilers/abap-compiler",
-    icon: <Terminal className="w-6 h-6 text-indigo-600" />,
-    cta: "Launch ABAP Studio",
-  },
-  {
-    title: "CodeLab Cloud IDE",
-    badge: "Interactive",
-    badgeColor: "bg-emerald-100 text-emerald-700",
-    desc: "Full browser-based development workspace with multi-file IDE, instant runner, and persistent workspaces.",
-    link: "/codelab",
-    icon: <Code2 className="w-6 h-6 text-emerald-600" />,
-    cta: "Open CodeLab",
-  },
-  {
-    title: "SQL Practice & Queries",
-    badge: "Popular",
-    badgeColor: "bg-blue-100 text-blue-700",
-    desc: "Write and execute database queries. Master complex INNER/LEFT JOINs, GROUP BY, aggregations, and subqueries.",
-    link: "/sql-practice",
-    icon: <Database className="w-6 h-6 text-blue-600" />,
-    cta: "Practice SQL",
-  },
-  {
-    title: "Online PHP Compiler",
-    badge: "Web Backend",
-    badgeColor: "bg-purple-100 text-purple-700",
-    desc: "Run modern PHP 8 scripts instantly. Practice object-oriented classes, array transformations, and REST APIs.",
-    link: "/compilers/php-compiler",
-    icon: <Layers className="w-6 h-6 text-purple-600" />,
-    cta: "Run PHP Code",
-  },
-  {
-    title: "Django Coding & Practice",
-    badge: "Python Web",
-    badgeColor: "bg-teal-100 text-teal-700",
-    desc: "Master Django web architecture, database ORM queries, Django REST framework serializers, and API optimization.",
-    link: "/django-tutorials",
-    icon: <Zap className="w-6 h-6 text-teal-600" />,
-    cta: "Explore Django",
-  },
-  {
-    title: "Structured Courses",
-    badge: "Curriculum",
-    badgeColor: "bg-amber-100 text-amber-700",
-    desc: "Comprehensive tracks with video lessons, code walkthroughs, quizzes, and verifiable completion certificates.",
-    link: "/courses",
-    icon: <BookOpen className="w-6 h-6 text-amber-600" />,
-    cta: "Browse Courses",
-  },
-]
-
-const WHY_SKILTRIX = [
-  {
-    icon: <Zap className="w-6 h-6 text-indigo-600" />,
-    title: "In-Browser Coding",
-    desc: "Zero installation, no complex local setup or VPN hurdles. Code immediately from any modern browser.",
-  },
-  {
-    icon: <CheckCircle2 className="w-6 h-6 text-emerald-600" />,
-    title: "Instant Execution & Feedback",
-    desc: "Run programs and test cases in milliseconds with precise syntax error markers and execution output.",
-  },
-  {
-    icon: <Target className="w-6 h-6 text-blue-600" />,
-    title: "Practical Exercises",
-    desc: "Hands-on challenges designed for actual engineering scenarios, technical interviews, and enterprise systems.",
-  },
-  {
-    icon: <BarChart3 className="w-6 h-6 text-purple-600" />,
-    title: "Progress Tracking & XP",
-    desc: "Visual streaks, daily goals, problem-solving analytics, and milestone badges keep you accountable.",
-  },
-  {
-    icon: <Compass className="w-6 h-6 text-amber-600" />,
-    title: "Beginner to Enterprise",
-    desc: "Clear learning progression from foundational programming to specialized domains like SAP ABAP and Django.",
-  },
-  {
-    icon: <Globe className="w-6 h-6 text-rose-600" />,
-    title: "Practice Anywhere",
-    desc: "Cloud-synchronized progress and workspaces accessible on your laptop, tablet, or desktop anytime.",
-  },
-]
 
 export default function Home() {
-  const [promoOpen, setPromoOpen] = useState(false)
-  const {
-    courses: apiCourses,
-    problems,
-    quizzes,
-    videos,
-    companies: apiCompanies,
-    discussions: apiDiscussions,
-    enrollments,
-    loading,
-  } = useSkiltrixData()
+  useDocumentTitle("SkilTrix — Learn Programming, Video Courses & Coding Practice")
 
-  const safeEnrollments = Array.isArray(enrollments) ? enrollments : []
-  const safeApiCourses = Array.isArray(apiCourses) ? apiCourses : []
-  const safeProblems = Array.isArray(problems) ? problems : []
-  const safeQuizzes = Array.isArray(quizzes) ? quizzes : []
-  const safeVideos = Array.isArray(videos) ? videos : []
-  const safeCompanies = Array.isArray(apiCompanies) ? apiCompanies : []
-  const safeDiscussions = Array.isArray(apiDiscussions) ? apiDiscussions : []
+  const { courses, videos, enrollments, problems, internships, profile, loading } = useSkiltrixData()
+  const { user: authUser, isAuthenticated } = useAuth()
+  const [selectedCategory, setSelectedCategory] = useState("All")
+  const [ecoTechNames, setEcoTechNames] = useState<string[]>([])
+  const [cmsCategories, setCmsCategories] = useState<string[]>([])
 
-  const progressByCourse = new Map(
-    safeEnrollments
-      .filter((item) => item && (item.course || (item as any).course_id))
-      .map((item) => [item.course?.course_id || (item as any).course_id, item.progress_percent || 0])
-  )
+  useEffect(() => {
+    let mounted = true
+    void getEcoTechnologies()
+      .then((res) => {
+        if (!mounted) return
+        const names = (res?.technologies || [])
+          .map((t: any) => String(t?.name || "").trim())
+          .filter(Boolean)
+        setEcoTechNames(names)
+      })
+      .catch(() => {})
 
-  const mappedCourses = safeApiCourses.map((course) =>
-    mapCourse(course, progressByCourse.get(course.course_id) ?? 0)
-  )
+    fetch(`${import.meta.env.VITE_API_URL || ""}/api/cms/courses/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!mounted || !data?.courses) return
+        const cats = data.courses
+          .map((c: any) => String(c?.category || "").trim())
+          .filter((c: string) => c && c.toLowerCase() !== "general")
+        setCmsCategories(cats)
+      })
+      .catch(() => {})
 
-  const courses: CourseCardData[] = mappedCourses
+    return () => {
+      mounted = false
+    }
+  }, [])
 
-  const technologies = [...new Set(courses.map((c) => c.technology).filter(Boolean))].map((name) => ({
-    name,
-    icon: (name || "").toLowerCase(),
-    color: "bg-indigo-50 text-indigo-700",
-  }))
+  const categoryChips = useMemo(() => {
+    const seen = new Set<string>(["all"])
+    const chips: string[] = ["All"]
+    const addChip = (raw?: string | null) => {
+      const val = String(raw || "").trim()
+      if (!val) return
+      const key = val.toLowerCase()
+      if (seen.has(key) || key === "all" || key === "beginner" || key === "intermediate" || key === "advanced") return
+      seen.add(key)
+      chips.push(val)
+    }
 
-  const stats = [
-    { value: loading ? "…" : `${safeApiCourses.length}`, label: "Courses" },
-    { value: loading ? "…" : `${safeProblems.length}`, label: "Coding Problems" },
-    { value: loading ? "…" : `${safeQuizzes.length}`, label: "Quizzes" },
-    { value: loading ? "…" : `${safeVideos.length}`, label: "Video Lessons" },
-  ]
+    ecoTechNames.forEach(addChip)
+    cmsCategories.forEach(addChip)
+    ;(courses || []).forEach((c) => addChip(c.name))
+    ;(videos || []).forEach((v) => {
+      addChip(v.course_name)
+      addChip(v.code_language)
+    })
+    ;(problems || []).forEach((p) => addChip(p.category))
 
-  const activeCourses: CourseCardData[] = courses.filter((course) => (course.progress || 0) > 0)
+    return chips
+  }, [ecoTechNames, cmsCategories, courses, videos, problems])
 
-  const interviewCompanies = safeCompanies.map((c) => ({
-    name: c.name || "Company",
-    logo: c.name || "Company",
-    path: "/interview",
-  }))
+  const roadmaps = useMemo(() => getAllRoadmapsWithLocalProgress(), [])
 
-  const communityActivity = safeDiscussions.slice(0, 5).map((post) => ({
-    user: post.author_name || "SkilTrix learner",
-    action: post.title || "Shared a discussion",
-    time: post.created_at ? new Date(post.created_at).toLocaleDateString() : "Recently",
-    icon: <MessageSquare className="w-4 h-4" />,
-    color: "bg-indigo-100 text-indigo-600",
-  }))
+  const profileUser = profile?.user as Record<string, unknown> | undefined
+  const displayName =
+    [profileUser?.name, profileUser?.lastname].filter(Boolean).join(" ") ||
+    authUser?.name ||
+    ""
+
+  const enrollmentProgressMap = useMemo(() => {
+    const map = new globalThis.Map<string, number>()
+    ;(enrollments || []).forEach((e) => {
+      if (e.course?.course_id) {
+        map.set(e.course.course_id, Number(e.progress_percent || 0))
+      }
+    })
+    return map
+  }, [enrollments])
+
+  const filteredVideos = useMemo(() => {
+    const sorted = [...(videos || [])].sort(
+      (a, b) => Number(b.views || 0) - Number(a.views || 0)
+    )
+    return sorted.filter((v) =>
+      matchesCategory([v.title, v.description, v.course_name, v.code_language], selectedCategory)
+    )
+  }, [videos, selectedCategory])
+
+  const recentVideos = useMemo(() => {
+    return [...(videos || [])]
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
+      .filter((v) =>
+        matchesCategory([v.title, v.description, v.course_name, v.code_language], selectedCategory)
+      )
+      .slice(0, 10)
+  }, [videos, selectedCategory])
+
+  const filteredCourses = useMemo(() => {
+    return (courses || []).filter((c) =>
+      matchesCategory([c.name, c.type, c.instructor_name], selectedCategory)
+    )
+  }, [courses, selectedCategory])
+
+  const filteredProblems = useMemo(() => {
+    return (problems || [])
+      .filter((p) => {
+        const topicsStr = Array.isArray(p.topics) ? p.topics.join(" ") : String(p.topics || "")
+        return matchesCategory([p.title, topicsStr, p.category, p.difficulty, p.description], selectedCategory)
+      })
+      .slice(0, 8)
+  }, [problems, selectedCategory])
+
+  const filteredRoadmaps = useMemo(() => {
+    return roadmaps
+      .filter((r) => matchesCategory([r.title, r.category, r.description], selectedCategory))
+      .slice(0, 6)
+  }, [roadmaps, selectedCategory])
+
+  const filteredInternships = useMemo(() => {
+    return (internships || [])
+      .filter((i) => matchesCategory([i.name, i.type, i.company_name, i.location], selectedCategory))
+      .slice(0, 6)
+  }, [internships, selectedCategory])
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 transition-colors">
-      {/* Hero Section */}
-      <section className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 transition-colors">
-        <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-16 md:py-24">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <div className="inline-flex items-center gap-2.5 bg-indigo-50/80 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-950 dark:text-indigo-300 text-xs font-semibold px-3.5 py-1.5 rounded-full mb-6 shadow-sm">
-                <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>Learn → Practice → Code → Test → Improve</span>
-              </div>
-              <h1
-                className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-slate-900 dark:text-white leading-tight mb-5"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+    <div className="min-h-screen bg-white dark:bg-[#0f0f0f]">
+      {/* Sticky Category Filter Bar (YouTube-style) */}
+      <div className="sticky top-16 z-20 bg-white/95 dark:bg-[#0f0f0f]/95 backdrop-blur border-b border-[#E5E7EB] dark:border-slate-800">
+        <div className="px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {categoryChips.map((cat) => {
+            const active = selectedCategory === cat
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#202124] text-white dark:bg-white dark:text-[#0f0f0f] font-semibold"
+                    : "bg-[#F5F5F5] text-[#202124] hover:bg-[#EAEAEA] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                }`}
               >
-                Learn, Practice &amp;
-                <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
-                  Code Online
-                </span>
-              </h1>
-              <p className="text-lg text-slate-600 dark:text-slate-300 leading-relaxed mb-8 max-w-xl">
-                Master programming with interactive coding labs, online compilers, practice problems,
-                courses and assessments.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  to="/compilers"
-                  className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-xl transition-all shadow-md shadow-indigo-600/20"
-                >
-                  Start Coding Free
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  to="/compilers/abap-compiler"
-                  className="inline-flex items-center gap-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold px-6 py-3 rounded-xl border border-slate-300 dark:border-slate-700 transition-colors shadow-sm"
-                >
-                  <Terminal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Explore ABAP Compiler</span>
-                </Link>
-                <button
-                  onClick={() => setPromoOpen(true)}
-                  className="inline-flex items-center gap-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold px-5 py-3 rounded-xl transition-all shadow-md shadow-slate-900/10 active:scale-95 group border border-transparent dark:border-slate-700"
-                >
-                  <div className="w-5 h-5 rounded-full bg-indigo-500/20 group-hover:bg-indigo-500 text-indigo-400 group-hover:text-white flex items-center justify-center transition-colors">
-                    <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
-                  </div>
-                  <span>Watch Promo (25s)</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6 mt-8">
-                {stats.map((s) => (
-                  <div key={s.label}>
-                    <div
-                      className="text-xl font-bold text-slate-900 dark:text-white"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                    >
-                      {s.value}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Hero Visual */}
-            <div className="hidden lg:block relative">
-              <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl p-0 border border-slate-800">
-                <div className="flex items-center gap-1.5 px-4 py-3 bg-slate-800 border-b border-slate-700">
-                  <div className="w-3 h-3 rounded-full bg-red-400" />
-                  <div className="w-3 h-3 rounded-full bg-yellow-400" />
-                  <div className="w-3 h-3 rounded-full bg-green-400" />
-                  <span className="ml-2 text-slate-400 text-xs font-mono">
-                    z_demo_report.abap — SkilTrix Studio
-                  </span>
-                </div>
-                <div className="p-5 font-mono text-sm leading-7">
-                  <div>
-                    <span className="text-purple-400">DATA</span>{" "}
-                    <span className="text-white">it_customers</span>{" "}
-                    <span className="text-purple-400">TYPE TABLE OF</span>{" "}
-                    <span className="text-orange-300">zcustomers</span>
-                    <span className="text-white">.</span>
-                  </div>
-                  <div className="mt-1">
-                    <span className="text-purple-400">SELECT</span>{" "}
-                    <span className="text-blue-300">cust_id, name, city</span>
-                  </div>
-                  <div className="pl-4">
-                    <span className="text-purple-400">FROM</span>{" "}
-                    <span className="text-orange-300">zcustomers</span>
-                  </div>
-                  <div className="pl-4">
-                    <span className="text-purple-400">INTO TABLE</span>{" "}
-                    <span className="text-blue-300">@DATA(lt_results)</span>
-                    <span className="text-white">.</span>
-                  </div>
-                  <div className="mt-2">
-                    <span className="text-purple-400">LOOP AT</span>{" "}
-                    <span className="text-blue-300">lt_results</span>{" "}
-                    <span className="text-purple-400">INTO</span>{" "}
-                    <span className="text-white">wa_cust</span>
-                    <span className="text-white">.</span>
-                  </div>
-                  <div className="pl-6">
-                    <span className="text-blue-400">WRITE:</span>{" "}
-                    <span className="text-white">/ wa_cust-name, wa_cust-city.</span>
-                  </div>
-                  <div>
-                    <span className="text-purple-400">ENDLOOP.</span>
-                  </div>
-                  <div className="mt-4 border-t border-slate-700 pt-3">
-                    <div className="text-slate-500 text-xs mb-1">Execution Output</div>
-                    <div className="text-green-400 text-xs font-mono">101 SMITH BANGALORE · ROWS FOUND: 1</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating Status Badges */}
-              <div className="absolute -top-4 -right-4 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 p-3 flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-green-100 dark:bg-emerald-950/60 border border-green-200 dark:border-emerald-800/40 flex items-center justify-center">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-emerald-400" />
-                </div>
-                <div>
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                    AST Interpreter Active
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-slate-400">All tests passed</div>
-                </div>
-              </div>
-              <div className="absolute -bottom-4 -left-4 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 p-3 flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center">
-                  <Flame className="w-5 h-5 text-amber-500 dark:text-amber-400" />
-                </div>
-                <div>
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                    Daily Coding Streak
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-slate-400">Keep up the momentum</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Tech Strip */}
-          <div className="mt-14">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-4">
-              Technologies &amp; Frameworks Covered
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {technologies.length > 0 ? (
-                technologies.map((tech) => (
-                  <Link
-                    key={tech.name}
-                    to={`/courses?tech=${encodeURIComponent(tech.name)}`}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium ${tech.color} hover:opacity-80 transition-opacity`}
-                  >
-                    <TechIcon name={tech.icon || tech.name} className="w-4 h-4" />
-                    {tech.name}
-                  </Link>
-                ))
-              ) : (
-                <p className="text-xs text-slate-400">Loading technologies…</p>
-              )}
-            </div>
-          </div>
+                {cat}
+              </button>
+            )
+          })}
         </div>
-      </section>
+      </div>
 
-      {/* 6 Featured Product Cards Section */}
-      <section className="max-w-[1440px] mx-auto px-4 lg:px-8 py-16">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900/40 text-indigo-700 dark:text-indigo-400 text-xs font-semibold rounded-full mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Core Learning Products</span>
-          </div>
-          <h2
-            className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-          >
-            Everything You Need to Master Software Development
-          </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm md:text-base mt-2">
-            Choose your learning path across specialized in-browser compilers, interactive coding labs, and courses.
-          </p>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {FEATURED_PRODUCTS.map((prod, i) => (
-            <Link
-              key={i}
-              to={prod.link}
-              className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 hover:shadow-xl hover:border-indigo-300 dark:hover:border-indigo-600 transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    {prod.icon}
-                  </div>
-                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${prod.badgeColor}`}>
-                    {prod.badge}
-                  </span>
-                </div>
-                <h3
-                  className="font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors text-base mb-2"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                >
-                  {prod.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
-                  {prod.desc}
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span>{prod.cta}</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Career Learning Roadmaps Section (Reproduced from Android HomeFragment) */}
-      <section className="bg-slate-900 text-white py-16 px-4 lg:px-8 border-y border-slate-800">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold uppercase tracking-widest mb-3 border border-indigo-500/30">
-                <Compass className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Interactive Learning Roadmaps</span>
-              </div>
-              <h2
-                className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Career Learning Roadmaps
-              </h2>
-              <p className="text-slate-400 text-sm sm:text-base mt-2 max-w-2xl">
-                Explore 3D serpentine learning paths with ordered milestones from beginner to production-ready developer.
-              </p>
-            </div>
-            <Link
-              to="/roadmaps"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition-all self-start md:self-auto"
-            >
-              Explore All 7 Roadmaps <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {getAllRoadmapsWithLocalProgress().slice(0, 4).map((rm) => (
-              <Link
-                key={rm.key}
-                to={`/roadmaps/${rm.key}`}
-                className="group bg-slate-800/60 hover:bg-slate-800 rounded-2xl border border-slate-700/70 hover:border-slate-500 p-5 transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span
-                      className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded"
-                      style={{
-                        backgroundColor: `${rm.accent_color}25`,
-                        color: rm.accent_color,
-                      }}
-                    >
-                      {rm.category}
-                    </span>
-                    <span className="text-xs text-slate-400 font-medium">
-                      {rm.stages.length} Steps
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-white group-hover:text-indigo-400 transition-colors text-base line-clamp-1 mb-1">
-                    {rm.title}
-                  </h3>
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed mb-4">
-                    {rm.description}
-                  </p>
-                </div>
-
-                <div className="space-y-2 pt-3 border-t border-slate-700/60">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-medium">
-                      {rm.completed_stages} of {rm.total_stages} Done
-                    </span>
-                    <span className="font-bold text-indigo-400">
-                      {rm.progress_percent}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${rm.progress_percent}%`,
-                        backgroundColor: rm.accent_color,
-                      }}
-                    />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Continue Learning (if logged in and enrolled) */}
-
-      {activeCourses.length > 0 && (
-        <section className="max-w-[1440px] mx-auto px-4 lg:px-8 py-12">
-          <div className="flex items-center justify-between mb-6">
-            <h2
-              className="text-xl font-bold text-slate-900 dark:text-white"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Continue Learning
-            </h2>
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
-            >
-              View all <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {activeCourses.map((course) => (
-              <Link
-                key={course.id}
-                to={`/courses/${course.id}`}
-                className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-700 transition-all flex gap-4 items-start"
-              >
-                <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center p-2.5 shrink-0">
-                  <TechIcon name={course.icon || course.technology} className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3
-                    className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate"
-                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  >
-                    {course.title}
-                  </h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 mb-2">
-                    Next: Variables &amp; Data Types
-                  </p>
-                  <ProgressBar value={course.progress} />
-                  <div className="flex items-center justify-between mt-1">
-                    <span className="text-xs text-slate-400 dark:text-slate-500">
-                      {course.progress}% complete
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:underline">
-                      Continue <ArrowRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Popular Courses */}
-      <section className="max-w-[1440px] mx-auto px-4 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
+      <div className="px-4 sm:px-6 py-5 space-y-8 max-w-[1800px] mx-auto">
+        {/* Compact Personalized Welcome & Quick Launch Bar */}
+        <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#E5E7EB] dark:border-slate-800">
           <div>
-            <h2
-              className="text-xl font-bold text-slate-900 dark:text-white"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Popular Courses
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Curated by senior software architects for maximum career impact
+            <h1 className="text-xl sm:text-2xl font-semibold text-[#202124] dark:text-white">
+              {isAuthenticated && displayName
+                ? `Welcome back, ${displayName}`
+                : "Discover Video Lectures, Courses & Coding Practice"}
+            </h1>
+            <p className="text-sm text-[#606060] dark:text-slate-400 mt-1">
+              Watch structured lectures, run code in live compilers, and track your learning progress.
             </p>
           </div>
-          <Link
-            to="/courses"
-            className="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
-          >
-            See all courses <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {courses.length > 0 ? (
-            courses.slice(0, 4).map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))
-          ) : (
-            <div className="col-span-full py-8 text-center text-slate-400 text-sm">
-              No courses published yet.
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Why Learn with SkilTrix Section */}
-      <section className="bg-white dark:bg-slate-900 border-y border-slate-100 dark:border-slate-800 py-16 transition-colors">
-        <div className="max-w-[1440px] mx-auto px-4 lg:px-8">
-          <div className="text-center mb-12">
-            <h2
-              className="text-3xl font-extrabold text-slate-900 dark:text-white mb-3"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Why Learn with SkilTrix?
-            </h2>
-            <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
-              Everything you need to go from curious beginner to confident developer, in one integrated platform.
-            </p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {WHY_SKILTRIX.map((card) => (
-              <div
-                key={card.title}
-                className="group p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-lg transition-all"
-              >
-                <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
-                  {card.icon}
-                </div>
-                <h3
-                  className="font-bold text-slate-900 dark:text-white mb-1.5 text-base"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                >
-                  {card.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {card.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Daily Contribution / Community Activity & Internship Prep */}
-      <section className="max-w-[1440px] mx-auto px-4 lg:px-8 py-16">
-        <div className="grid lg:grid-cols-2 gap-8">
-          <div>
-            <div className="flex items-center justify-between mb-5">
-              <h2
-                className="text-xl font-bold text-slate-900 dark:text-white"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Community Discussions
-              </h2>
-              <Link
-                to="/community"
-                className="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
-              >
-                Join community <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-sm">
-              {communityActivity.length > 0 ? (
-                communityActivity.map((item, i) => (
-                  <div key={i} className="flex items-center gap-3 p-4">
-                    <span
-                      className={`w-8 h-8 rounded-lg ${item.color} flex items-center justify-center text-base shrink-0`}
-                    >
-                      {item.icon}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-slate-700 dark:text-slate-300">
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {item.user}
-                        </span>{" "}
-                        {item.action}
-                      </p>
-                    </div>
-                    <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
-                      {item.time}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="p-6 text-center text-sm text-slate-400">
-                  No community discussions yet.
-                </div>
-              )}
-            </div>
-            <div className="mt-4 p-4 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-900/40">
-              <p className="text-sm font-semibold text-indigo-900 dark:text-indigo-300 mb-2 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>Make your daily contribution</span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  "Ask a question",
-                  "Share a solution",
-                  "Help someone",
-                  "Share progress",
-                ].map((a) => (
-                  <Link
-                    key={a}
-                    to="/community"
-                    className="text-xs font-medium bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 dark:hover:text-white px-3 py-1.5 rounded-lg transition-colors"
-                  >
-                    {a}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Interview & Career Prep Section */}
-          <div>
-            <div className="flex items-center justify-between mb-5">
-              <h2
-                className="text-xl font-bold text-slate-900 dark:text-white"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Interview &amp; Career Preparation
-              </h2>
-              <Link
-                to="/interview"
-                className="inline-flex items-center gap-1 text-sm text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
-              >
-                See all <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {interviewCompanies.length > 0 ? (
-                interviewCompanies.map((c) => (
-                  <Link
-                    key={c.name}
-                    to={c.path}
-                    className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-md transition-all p-4 flex items-center gap-3"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800 flex items-center justify-center p-1 border border-slate-100 dark:border-slate-700 shadow-sm shrink-0">
-                      <TechIcon name={c.logo} className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                        {c.name}
-                      </p>
-                      <p className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 font-medium group-hover:underline">
-                        Start prep <ArrowRight className="w-3 h-3" />
-                      </p>
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <div className="col-span-2 p-6 text-center text-sm text-slate-400 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-                  No companies listed yet.
-                </div>
-              )}
-            </div>
-            <div className="mt-4 bg-gradient-to-r from-indigo-600 to-violet-600 rounded-xl p-5 text-white">
-              <h3
-                className="font-bold text-lg mb-1"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Ready for your technical interview?
-              </h3>
-              <p className="text-indigo-100 text-sm mb-4">
-                Structured roadmaps, coding assessments, and behavioral prep for top engineering roles.
-              </p>
-              <Link
-                to="/interview"
-                className="inline-flex items-center gap-2 bg-white text-indigo-600 font-semibold px-4 py-2 rounded-lg text-sm hover:bg-indigo-50 transition-colors"
-              >
-                Explore Interview Questions <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Practice CTA */}
-      <section className="bg-slate-900 py-16">
-        <div className="max-w-[1440px] mx-auto px-4 lg:px-8 text-center">
-          <h2
-            className="text-3xl font-extrabold text-white mb-3"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-          >
-            Start Coding Right Now
-          </h2>
-          <p className="text-slate-400 mb-8 max-w-lg mx-auto text-sm sm:text-base">
-            No downloads, no setup. In-browser compilers for SAP ABAP, Python, JavaScript, Java, C++, SQL, and PHP.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link
-              to="/compilers"
-              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-xl transition-colors"
-            >
-              <Terminal className="w-4 h-4" />
-              <span>Multi-Language Compiler</span>
-            </Link>
-            <Link
-              to="/abap/editor"
-              className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors border border-slate-700"
-            >
-              <Code2 className="w-4 h-4 text-indigo-400" />
-              <span>SAP ABAP Studio</span>
-            </Link>
+          <div className="flex items-center gap-2 flex-wrap">
             <Link
               to="/codelab"
-              className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors border border-slate-700"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors"
             >
-              <Code2 className="w-4 h-4 text-emerald-400" />
-              <span>CodeLab IDE</span>
+              <Code2 className="w-4 h-4" />
+              <span>Open CodeLab</span>
+            </Link>
+            <Link
+              to="/compilers"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-slate-800 text-[#202124] dark:text-slate-100 border border-[#E5E7EB] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Terminal className="w-4 h-4 text-[#2563EB]" />
+              <span>Compilers</span>
+            </Link>
+            <Link
+              to="/roadmaps"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white dark:bg-slate-800 text-[#202124] dark:text-slate-100 border border-[#E5E7EB] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <MapIcon className="w-4 h-4 text-blue-500" />
+              <span>Roadmaps</span>
             </Link>
           </div>
-          <div className="mt-8 flex flex-wrap justify-center gap-6 text-sm text-slate-400">
-            {["SAP ABAP", "Python / Django", "JavaScript", "SQL", "PHP", "Java", "C++"].map((l) => (
-              <span key={l} className="font-mono text-xs">{l}</span>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Promo Video Modal */}
-      <PromoVideoModal
-        isOpen={promoOpen}
-        onClose={() => setPromoOpen(false)}
-      />
+        {/* Continue Learning (if enrolled) */}
+        {enrollments && enrollments.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#202124] dark:text-white flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-[#2563EB]" />
+                <span>Continue Learning</span>
+              </h2>
+              <Link
+                to="/dashboard"
+                className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+              >
+                <span>My Dashboard</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {enrollments.slice(0, 5).map((enr) => (
+                <CourseMediaCard
+                  key={enr.enrollment_id}
+                  course={enr.course}
+                  progressPercent={enr.progress_percent}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Recommended Video Lectures */}
+        <section>
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="text-base sm:text-lg font-bold text-[#202124] dark:text-white flex items-center gap-2">
+              <PlaySquare className="w-5 h-5 text-[#2563EB]" />
+              <span>
+                {selectedCategory === "All"
+                  ? "Recommended Video Lectures"
+                  : `${selectedCategory} Video Lectures`}
+              </span>
+            </h2>
+            <Link
+              to="/videos"
+              className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+            >
+              <span>View all</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <MediaCardSkeleton key={idx} />
+              ))}
+            </div>
+          ) : filteredVideos.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-dashed border-[#E5E7EB] dark:border-slate-800 text-center text-sm text-[#606060] dark:text-slate-400">
+              No video lectures found for &quot;{selectedCategory}&quot;.{" "}
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("All")}
+                className="text-[#2563EB] font-semibold hover:underline"
+              >
+                Show all topics
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6">
+              {filteredVideos.slice(0, 15).map((video) => (
+                <VideoMediaCard key={video.video_id} video={video} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Trending Courses */}
+        <section>
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="text-base sm:text-lg font-bold text-[#202124] dark:text-white flex items-center gap-2">
+              <Flame className="w-5 h-5 text-amber-500" />
+              <span>
+                {selectedCategory === "All" ? "Trending Courses" : `${selectedCategory} Courses`}
+              </span>
+            </h2>
+            <Link
+              to="/courses"
+              className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+            >
+              <span>Browse courses</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <MediaCardSkeleton key={idx} />
+              ))}
+            </div>
+          ) : filteredCourses.length === 0 ? (
+            <div className="p-6 rounded-2xl border border-dashed border-[#E5E7EB] dark:border-slate-800 text-center text-sm text-[#606060] dark:text-slate-400">
+              No courses matched &quot;{selectedCategory}&quot;.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6">
+              {filteredCourses.slice(0, 10).map((course) => (
+                <CourseMediaCard
+                  key={course.course_id}
+                  course={course}
+                  progressPercent={enrollmentProgressMap.get(course.course_id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Recently Uploaded Tutorials (when All or matching) */}
+        {!loading && recentVideos.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#202124] dark:text-white flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-blue-500" />
+                <span>Recently Uploaded Tutorials</span>
+              </h2>
+              <Link
+                to="/tutorials"
+                className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+              >
+                <span>Tutorials hub</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-2 snap-x">
+              {recentVideos.map((video) => (
+                <div key={video.video_id} className="w-[260px] sm:w-[280px] shrink-0 snap-start">
+                  <VideoMediaCard video={video} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Recommended Coding Challenges */}
+        {filteredProblems.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#202124] dark:text-white flex items-center gap-2">
+                <Code2 className="w-5 h-5 text-purple-500" />
+                <span>Recommended Coding Challenges</span>
+              </h2>
+              <Link
+                to="/practice"
+                className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+              >
+                <span>All challenges</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {filteredProblems.map((prob) => (
+                <Link
+                  key={prob.problem_id}
+                  to="/practice"
+                  className="p-4 rounded-xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#2563EB] transition-colors flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5F5F5] dark:bg-slate-800 text-[#606060] dark:text-slate-300">
+                        {Array.isArray(prob.topics) ? prob.topics[0] || prob.category || "Coding" : prob.topics || prob.category || "Coding"}
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          prob.difficulty === "Easy"
+                            ? "bg-emerald-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400"
+                            : prob.difficulty === "Medium"
+                            ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400"
+                            : "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400"
+                        }`}
+                      >
+                        {prob.difficulty || "Practice"}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#202124] dark:text-white line-clamp-1">
+                      {prob.title}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-medium text-[#2563EB] flex items-center gap-1">
+                    <span>Solve now</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Featured Internships */}
+        {filteredInternships.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#202124] dark:text-white flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-[#2563EB]" />
+                <span>Featured Jobs &amp; Internships</span>
+              </h2>
+              <Link
+                to="/jobs-internships"
+                className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
+              >
+                <span>View all jobs &amp; internships</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredInternships.map((intern) => {
+                const compName = (intern.company_name || intern.company?.name || "SkilTrix Partner").trim()
+                const compImg = (
+                  intern.company_image_url ||
+                  intern.company_image ||
+                  (intern.company as { image_url?: string } | undefined)?.image_url ||
+                  intern.company?.image ||
+                  ""
+                ).trim()
+                const rawPkg = (intern.salary_package || "").trim()
+                const pkg = rawPkg
+                  ? /^\d+(?:\.\d+)?$/.test(rawPkg)
+                    ? `₹${Number(rawPkg).toLocaleString("en-IN")} / mo`
+                    : rawPkg
+                  : Number(intern.price || 0) > 0
+                  ? `₹${Number(intern.price).toLocaleString("en-IN")} / mo`
+                  : intern.is_paid
+                  ? "Paid Stipend"
+                  : "Unpaid / Training"
+                const roleLabel =
+                  intern.role_type === "fresher"
+                    ? "Fresher"
+                    : intern.role_type === "full_time"
+                    ? "Full-Time"
+                    : "Intern"
+                const skillsList = Array.isArray(intern.skills) ? intern.skills : []
+                const basicList = (intern.basic_qualities || "")
+                  .split(/\r?\n/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+
+                return (
+                  <Link
+                    key={intern.internship_id}
+                    to={buildJobSeoPath(intern)}
+                    className="group rounded-2xl border border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs hover:shadow-md hover:border-[#2563EB] transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {compImg ? (
+                            <img
+                              src={compImg}
+                              alt={compName}
+                              className="w-10 h-10 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none"
+                              }}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-[#2563EB] shrink-0">
+                              <Building2 className="w-5 h-5" />
+                            </div>
+                          )}
+                          <span className="text-xs font-semibold text-[#2563EB] truncate">
+                            {compName}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-[#2563EB]">
+                            {roleLabel}
+                          </span>
+                          {intern.type && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium capitalize bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {intern.type}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <h3 className="text-base font-bold text-[#202124] dark:text-white group-hover:text-[#2563EB] line-clamp-2">
+                        {intern.name}
+                      </h3>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          <span className="uppercase tracking-wide text-[10px] text-slate-400">Package:</span>
+                          <span className="text-sm font-bold text-slate-900 dark:text-white">{pkg}</span>
+                        </span>
+                        {intern.eligibility && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                            <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                            {intern.eligibility}
+                          </span>
+                        )}
+                      </div>
+
+                      {skillsList.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {skillsList.slice(0, 4).map((sk, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                            >
+                              {sk}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {basicList.length > 0 && (
+                        <div className="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-2.5 space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Basic Qualities
+                          </div>
+                          <ul className="space-y-1">
+                            {basicList.slice(0, 2).map((q, idx) => (
+                              <li key={idx} className="flex items-start gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                <span className="line-clamp-1">{q.replace(/^[-•*]\s*/, "")}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          {intern.location || intern.type || "Remote"}
+                        </span>
+                        {intern.deadline && (
+                          <span className="inline-flex items-center gap-1 shrink-0">
+                            <Calendar className="w-3.5 h-3.5 shrink-0" />
+                            {intern.deadline}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-semibold text-[#2563EB] shrink-0">Details →</span>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   )
 }

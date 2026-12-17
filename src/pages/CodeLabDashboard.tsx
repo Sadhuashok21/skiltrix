@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react"
 import { Link, useNavigate } from "react-router-dom"
+import { useAuth } from "../auth"
 import {
   Code2,
   Plus,
@@ -80,10 +81,10 @@ const PROJECT_TEMPLATES = [
   {
     type: "single_file",
     language: "java",
-    title: "Java Application",
-    desc: "Java program with automatic javac compilation and runtime execution.",
-    badge: "Java",
-    badgeColor: "bg-orange-500/10 text-orange-500 border-orange-500/20",
+    title: "Spring Boot Application",
+    desc: "Java Spring Boot REST API with controllers, services, and automatic javac execution.",
+    badge: "Spring Boot",
+    badgeColor: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
     icon: <TechIcon name="java" className="w-5 h-5" />,
   },
   {
@@ -108,6 +109,7 @@ const PROJECT_TEMPLATES = [
 
 export default function CodeLabDashboard() {
   const navigate = useNavigate()
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
   const [projects, setProjects] = useState<ApiProject[]>([])
   const [assessments, setAssessments] = useState<ApiAssessment[]>([])
   const [loading, setLoading] = useState(true)
@@ -121,6 +123,11 @@ export default function CodeLabDashboard() {
   const [selectedTemplate, setSelectedTemplate] = useState(PROJECT_TEMPLATES[0])
 
   const loadProjects = async () => {
+    if (!isAuthenticated) {
+      setProjects([])
+      setLoading(false)
+      return
+    }
     try {
       setLoading(true)
       const [projData, asmtData] = await Promise.all([
@@ -137,8 +144,10 @@ export default function CodeLabDashboard() {
   }
 
   useEffect(() => {
-    loadProjects()
-  }, [])
+    if (!authLoading) {
+      loadProjects()
+    }
+  }, [isAuthenticated, authLoading])
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -194,21 +203,21 @@ export default function CodeLabDashboard() {
   })
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-slate-100 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0d1117] text-slate-900 dark:text-slate-100 py-10 px-4 sm:px-6 lg:px-8 transition-colors">
       <div className="max-w-7xl mx-auto">
         {/* Header Hero */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 pb-8 border-b border-slate-800">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 pb-8 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-indigo-500/10 text-blue-700 dark:text-indigo-400 border border-blue-200 dark:border-indigo-500/20">
                 <Sparkles className="w-3.5 h-3.5" /> SkilTrix CodeLab
               </span>
-              <span className="text-xs text-slate-500">Cloud IDE & Development Sandbox</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Cloud IDE &amp; Development Sandbox</span>
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Projects & Workspaces
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              Projects &amp; Workspaces
             </h1>
-            <p className="mt-2 text-sm text-slate-400 max-w-2xl">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
               Create, code, compile, and preview multi-file web applications, Django backends, SQL
               databases, and scripts directly inside your browser.
             </p>
@@ -221,7 +230,7 @@ export default function CodeLabDashboard() {
                 setNewTitle("My " + selectedTemplate.title)
                 setShowCreateModal(true)
               }}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.02]"
+              className="flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" /> New Project
             </button>
@@ -230,22 +239,22 @@ export default function CodeLabDashboard() {
 
         {/* Assessments Hero Section */}
         {assessments.length > 0 && (
-          <div className="mt-8 bg-gradient-to-br from-indigo-950/70 via-slate-900 to-slate-950 border border-indigo-500/30 rounded-2xl p-6 sm:p-7 shadow-xl relative overflow-hidden">
+          <div className="mt-8 bg-white dark:bg-gradient-to-br dark:from-indigo-950/70 dark:via-slate-900 dark:to-slate-950 border border-slate-200 dark:border-indigo-500/30 rounded-2xl p-6 sm:p-7 shadow-sm dark:shadow-xl relative overflow-hidden">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
               <div className="flex-1 min-w-0 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2.5 mb-3">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 uppercase tracking-wider whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 uppercase tracking-wider whitespace-nowrap">
                     <Trophy className="w-3.5 h-3.5 shrink-0" />
                     <span>Company Technical Evaluation</span>
                   </span>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 whitespace-nowrap">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-indigo-500/15 text-blue-700 dark:text-indigo-300 border border-blue-200 dark:border-indigo-500/25 whitespace-nowrap">
                     Amazon SDE Difficulty
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight mb-2">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight mb-2">
                   SDE Technical Assessments &amp; Backend Debugging
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   Experience timed, proctored coding assessments with hidden test evaluation, server countdown timers,
                   Django ORM performance tuning, and Amazon-style skill radar scorecards.
                 </p>
@@ -254,39 +263,31 @@ export default function CodeLabDashboard() {
               <div className="flex flex-wrap items-center gap-2.5 lg:justify-end shrink-0">
                 <Link
                   to="/assessments"
-                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-emerald-600/25 whitespace-nowrap group"
+                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all shadow-sm whitespace-nowrap group"
                 >
                   <span>Assessments Hub</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-                <Link
-                  to="/placement-preparation"
-                  className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md shadow-indigo-600/25 whitespace-nowrap group"
-                >
-                  <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>Explore 11 Company Mocks</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </div>
             </div>
 
-            <div className="mt-5 pt-5 border-t border-indigo-500/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="mt-5 pt-5 border-t border-slate-200 dark:border-indigo-500/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {assessments.slice(0, 3).map((asmt) => (
                 <Link
                   key={asmt.assessment_id}
                   to={`/codelab/assessment/${asmt.assessment_id}`}
-                  className="flex items-center justify-between gap-3 bg-slate-900/80 hover:bg-slate-800/90 text-slate-200 px-4 py-3 rounded-xl border border-slate-800 hover:border-indigo-500/50 transition-all shadow-sm group"
+                  className="flex items-center justify-between gap-3 bg-slate-50 hover:bg-blue-50/70 dark:bg-slate-900/80 dark:hover:bg-slate-800/90 text-slate-800 dark:text-slate-200 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-indigo-500/50 transition-all shadow-xs group"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white group-hover:text-indigo-300 transition-colors truncate">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-300 transition-colors truncate">
                       {asmt.title.replace("Technical Coding Assessment", "").trim()}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
-                      <Clock className="w-3 h-3 text-indigo-400 shrink-0" />
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+                      <Clock className="w-3 h-3 text-blue-600 dark:text-indigo-400 shrink-0" />
                       <span className="font-mono">{asmt.duration_minutes} min</span>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </Link>
               ))}
             </div>
@@ -296,14 +297,14 @@ export default function CodeLabDashboard() {
         {/* Filters and Search Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8">
           {/* Tabs */}
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl w-full sm:w-auto shadow-xs">
             <button
               type="button"
               onClick={() => setFilterType("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filterType === "all"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               All Projects ({projects.length})
@@ -311,10 +312,10 @@ export default function CodeLabDashboard() {
             <button
               type="button"
               onClick={() => setFilterType("web")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filterType === "web"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               Web Apps (Django/React/PHP)
@@ -322,10 +323,10 @@ export default function CodeLabDashboard() {
             <button
               type="button"
               onClick={() => setFilterType("single_file")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filterType === "single_file"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               Single-File
@@ -333,10 +334,10 @@ export default function CodeLabDashboard() {
             <button
               type="button"
               onClick={() => setFilterType("sql")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filterType === "sql"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               SQL
@@ -345,30 +346,44 @@ export default function CodeLabDashboard() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search projects..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-4 py-1.5 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-blue-500"
             />
           </div>
         </div>
 
         {/* Project Cards Grid */}
         <div className="mt-6">
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-              <Loader2 className="w-8 h-8 text-indigo-500 animate-spin mb-3" />
+          {!authLoading && !isAuthenticated ? (
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center shadow-xs">
+              <FolderCode className="w-12 h-12 text-[#2563EB] dark:text-indigo-400 mx-auto mb-4" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Sign in to view your CodeLab projects</h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto mb-6">
+                Sign in to access your saved multi-file workspaces, Django/React apps, and SQL sandboxes.
+              </p>
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl"
+              >
+                Sign In
+              </Link>
+            </div>
+          ) : loading ? (
+            <div className="flex flex-col items-center justify-center py-20 text-slate-500 dark:text-slate-400">
+              <Loader2 className="w-8 h-8 text-[#2563EB] animate-spin mb-3" />
               <p className="text-sm">Loading your workspaces...</p>
             </div>
           ) : filteredProjects.length === 0 ? (
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center">
-              <FolderCode className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-white mb-1">No Projects Found</h3>
-              <p className="text-sm text-slate-400 max-w-md mx-auto mb-6">
-                You haven't created any CodeLab projects in this category yet. Start with a Python script,
+            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center shadow-xs">
+              <FolderCode className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto mb-4" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">No Projects Found</h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto mb-6">
+                You haven&apos;t created any CodeLab projects in this category yet. Start with a Python script,
                 Django project, or SQL sandbox.
               </p>
               <button
@@ -377,7 +392,7 @@ export default function CodeLabDashboard() {
                   setNewTitle("My " + selectedTemplate.title)
                   setShowCreateModal(true)
                 }}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-xl"
+                className="bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
               >
                 Create First Project
               </button>
@@ -387,11 +402,11 @@ export default function CodeLabDashboard() {
               {filteredProjects.map((proj) => (
                 <div
                   key={proj.project_id}
-                  className="bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition-all group hover:shadow-xl hover:shadow-indigo-500/5"
+                  className="bg-white dark:bg-slate-900/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition-all group shadow-xs hover:shadow-md"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-950 text-indigo-400 border border-indigo-800/60">
+                      <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-blue-50 dark:bg-indigo-950 text-blue-700 dark:text-indigo-400 border border-blue-200 dark:border-indigo-800/60">
                         {proj.language}
                       </span>
                       <span className="text-xs text-slate-500 capitalize">
@@ -399,15 +414,15 @@ export default function CodeLabDashboard() {
                       </span>
                     </div>
 
-                    <h3 className="text-lg font-bold text-white group-hover:text-indigo-400 transition-colors">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors">
                       {proj.title}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
                       {proj.description || "SkilTrix development workspace."}
                     </p>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-slate-800/80">
+                  <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80">
                     <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
                       <span className="flex items-center gap-1">
                         <FileCode className="w-3.5 h-3.5" />
@@ -422,7 +437,7 @@ export default function CodeLabDashboard() {
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/codelab/project/${proj.project_id}`}
-                        className="flex-1 flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2 rounded-xl transition-colors"
+                        className="flex-1 flex items-center justify-center gap-1.5 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold py-2 rounded-xl transition-colors"
                       >
                         <span>Open IDE</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -432,7 +447,7 @@ export default function CodeLabDashboard() {
                         href={exportProjectZipUrl(proj.project_id)}
                         download
                         title="Download ZIP"
-                        className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl transition-colors"
+                        className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl transition-colors"
                       >
                         <Download className="w-4 h-4" />
                       </a>
@@ -441,7 +456,7 @@ export default function CodeLabDashboard() {
                         type="button"
                         onClick={() => handleDelete(proj.project_id, proj.title)}
                         title="Delete Project"
-                        className="p-2 bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-400 rounded-xl transition-colors"
+                        className="p-2 bg-slate-100 hover:bg-red-50 dark:bg-slate-800 dark:hover:bg-red-950 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-xl transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -455,11 +470,11 @@ export default function CodeLabDashboard() {
 
         {/* Create Project Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-            <div className="bg-[#181825] border border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
-              <div className="p-6 border-b border-slate-800">
-                <h2 className="text-xl font-bold text-white">Create New CodeLab Project</h2>
-                <p className="text-xs text-slate-400 mt-1">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm animate-fade-in">
+            <div className="bg-white dark:bg-[#181825] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-800">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Create New CodeLab Project</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Choose a runtime template to initialize your workspace with starter files and configuration.
                 </p>
               </div>
@@ -467,7 +482,7 @@ export default function CodeLabDashboard() {
               <form onSubmit={handleCreateProject}>
                 <div className="p-6 space-y-5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
                       Project Name
                     </label>
                     <input
@@ -476,12 +491,12 @@ export default function CodeLabDashboard() {
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
                       placeholder="e.g. My Django Web App"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
                       Select Template Environment
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
@@ -498,15 +513,15 @@ export default function CodeLabDashboard() {
                             }}
                             className={`p-3 rounded-xl border cursor-pointer transition-all ${
                               isSelected
-                                ? "bg-indigo-600/15 border-indigo-500 shadow-sm"
-                                : "bg-slate-900/60 border-slate-800 hover:border-slate-700"
+                                ? "bg-blue-50 dark:bg-indigo-600/15 border-blue-500 shadow-sm"
+                                : "bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                             }`}
                           >
                             <div className="flex items-center gap-2 mb-1">
                               <span className="shrink-0 flex items-center justify-center w-5 h-5">{tmpl.icon}</span>
-                              <span className="text-xs font-bold text-white">{tmpl.title}</span>
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">{tmpl.title}</span>
                             </div>
-                            <p className="text-[11px] text-slate-400 line-clamp-2 leading-tight">
+                            <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-tight">
                               {tmpl.desc}
                             </p>
                           </div>
@@ -516,18 +531,18 @@ export default function CodeLabDashboard() {
                   </div>
                 </div>
 
-                <div className="p-6 bg-slate-900/60 border-t border-slate-800 flex items-center justify-end gap-3">
+                <div className="p-6 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isCreating || !newTitle.trim()}
-                    className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-5 py-2 rounded-xl transition-all"
+                    className="flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold px-5 py-2 rounded-xl transition-all cursor-pointer"
                   >
                     {isCreating ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
