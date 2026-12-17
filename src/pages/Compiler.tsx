@@ -79,7 +79,7 @@ const DEFAULT_CODE: Record<string, string> = {
   c: '#include <stdio.h>\nint main(void) {\n    printf("Hello from SkillTrix!\\n");\n    return 0;\n}\n',
   javascript: 'console.log("Hello from SkillTrix!");\n',
   typescript: 'const message: string = "Hello from SkillTrix TypeScript!";\nconsole.log(message);\n',
-  sql: "SELECT 'Hello from SkillTrix!' AS message;\n",
+  sql: "CREATE TABLE students (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL,\n  course TEXT,\n  score INTEGER\n);\n\nINSERT INTO students (id, name, course, score) VALUES\n  (1, 'Aarav', 'Python', 95),\n  (2, 'Diya', 'Java', 92),\n  (3, 'Rohan', 'SQL', 89);\n\nSELECT * FROM students;\n",
   html: `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -95,7 +95,7 @@ const DEFAULT_CODE: Record<string, string> = {
   css: '/* Custom Styles */\nbody {\n  font-family: system-ui, sans-serif;\n  background-color: #0f172a;\n  color: #f8fafc;\n  padding: 2rem;\n}\n',
   go: 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello from SkillTrix!")\n}\n',
   rust: 'fn main() {\n    println!("Hello from SkillTrix!");\n}\n',
-  php: '<?php\necho "Hello from SkillTrix!\\n";\n',
+  php: '<?php\n// PHP Database Connection (PDO SQLite)\n$pdo = new PDO("sqlite::memory:");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n\n$pdo->exec("CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER)");\n$stmt = $pdo->prepare("INSERT INTO students (name, score) VALUES (?, ?)");\n$stmt->execute(["Aarav", 95]);\n$stmt->execute(["Diya", 92]);\n\n$rows = $pdo->query("SELECT * FROM students")->fetchAll(PDO::FETCH_ASSOC);\nforeach ($rows as $row) {\n    echo $row["id"] . " | " . $row["name"] . " | " . $row["score"] . "\\n";\n}\n',
   ruby: 'puts "Hello from SkillTrix!"\n',
   csharp: 'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello from SkillTrix!");\n    }\n}\n',
   kotlin: 'fun main() {\n    println("Hello from SkillTrix!")\n}\n',
@@ -244,6 +244,23 @@ export default function Compiler() {
     }
   }, [location.key])
   const [output, setOutput] = useState("")
+  const [sqlResult, setSqlResult] = useState<{
+    active_database?: string;
+    statements?: Array<{
+      statement?: string;
+      is_query?: boolean;
+      columns?: string[];
+      rows?: Array<Array<string | number | boolean | null>>;
+      row_count?: number;
+      message?: string;
+    }>;
+    tables?: Array<{
+      name: string;
+      row_count: number;
+      columns: Array<{ name: string; type: string; pk?: boolean }>;
+      rows: Array<Array<string | number | boolean | null>>;
+    }>;
+  } | null>(null)
   const [status, setStatus] =
     useState<"idle" | "running" | "success" | "error">("idle")
   const [input, setInput] = useState("")
@@ -371,6 +388,7 @@ export default function Compiler() {
     setLang(l)
     setCode(nextCode)
     setOutput("")
+    setSqlResult(null)
     setCompilerDiagnostics([])
     setStatus("idle")
     if (l === "html" || l === "css") {
@@ -442,10 +460,12 @@ export default function Compiler() {
     }
     setStatus("running")
     setOutput("")
+    setSqlResult(null)
     setCompilerDiagnostics([])
     try {
       const { data } = await api.post("/actions/execute-code/", { language: currentLang.label, code, stdin: input })
       setStatus(data.success ? "success" : "error")
+      setSqlResult(data.sql_result || null)
       const resultOutput = data.output || "Program completed with no output."
       setCompilerDiagnostics(parseCompilerDiagnostics(resultOutput, currentLang.filename))
       if (!data.success && /EOFError|NoSuchElementException|end of input|no line found|unexpected end of input/i.test(resultOutput)) {
@@ -465,6 +485,7 @@ export default function Compiler() {
     setCode(starterCode)
     setCodeByLanguage((buffers) => ({ ...buffers, [lang]: starterCode }))
     setOutput("")
+    setSqlResult(null)
     setCompilerDiagnostics([])
     setStatus("idle")
   }
@@ -688,23 +709,6 @@ export default function Compiler() {
         </div>
       )}
 
-      {/* Language Syntax Highlight Info Banner */}
-      <div className="flex items-center justify-between px-4 py-1.5 bg-slate-900/60 border-b border-slate-800/80 text-xs">
-        <div className="flex items-center gap-2 text-slate-300">
-          <span className="font-semibold text-indigo-400 flex items-center gap-1.5">
-            <TechIcon name={currentLang.id} className="w-4 h-4" />
-            <span>{currentLang.label}</span>
-          </span>
-          <span className="text-slate-600 hidden sm:inline">|</span>
-          <span className="text-slate-400 hidden sm:inline">In-browser runner &amp; AST diagnostics</span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700/60 text-[10px] text-slate-400 font-mono">
-            Syntax Highlighting Active
-          </span>
-        </div>
-      </div>
-
       {/* Main Workspace (Editor + Output) */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Code Editor Column */}
@@ -893,7 +897,152 @@ export default function Compiler() {
                   </div>
                 )}
 
-                {output && status === "success" && (
+                {output && status === "success" && lang === "sql" && sqlResult ? (
+                  <div className="space-y-4">
+                    {/* Query Results */}
+                    {(sqlResult.statements || [])
+                      .filter((s) => s.is_query && s.columns && s.columns.length > 0)
+                      .map((stmtRes, idx) => (
+                        <div
+                          key={`sql-query-${idx}`}
+                          className="rounded-lg border border-slate-800 bg-slate-900/70 overflow-hidden"
+                        >
+                          <div className="flex items-center justify-between px-3 py-2 bg-slate-900 border-b border-slate-800">
+                            <span className="text-xs font-semibold text-emerald-400 font-mono">
+                              Query Result #{idx + 1}
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              {stmtRes.rows?.length ?? 0} row(s)
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs font-mono">
+                              <thead>
+                                <tr className="bg-slate-950/70 border-b border-slate-800 text-slate-300">
+                                  {(stmtRes.columns || []).map((col) => (
+                                    <th key={col} className="px-3 py-2 font-semibold whitespace-nowrap">
+                                      {col}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-800/70">
+                                {(stmtRes.rows || []).length === 0 ? (
+                                  <tr>
+                                    <td
+                                      colSpan={stmtRes.columns?.length || 1}
+                                      className="px-3 py-3 text-slate-500 italic"
+                                    >
+                                      Empty result set (0 rows)
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  (stmtRes.rows || []).map((row, rIdx) => (
+                                    <tr key={rIdx} className="hover:bg-slate-800/40">
+                                      {row.map((cell, cIdx) => (
+                                        <td key={cIdx} className="px-3 py-1.5 text-slate-200 whitespace-nowrap">
+                                          {cell === null ? (
+                                            <span className="text-slate-500 italic">NULL</span>
+                                          ) : (
+                                            String(cell)
+                                          )}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ))}
+
+                    {/* Non-query statement messages (CREATE / INSERT / UPDATE / DELETE) */}
+                    {(sqlResult.statements || []).some((s) => !s.is_query) && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 space-y-1">
+                        {(sqlResult.statements || [])
+                          .filter((s) => !s.is_query)
+                          .map((stmtRes, idx) => (
+                            <div key={`sql-msg-${idx}`} className="text-xs font-mono text-emerald-300 flex items-center gap-2">
+                              <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <span>{stmtRes.message || "Query OK."}</span>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    {/* Database Tables Browser */}
+                    {sqlResult.tables && sqlResult.tables.length > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-xs text-slate-400 font-semibold uppercase tracking-wider">
+                          <span>Database Tables ({sqlResult.tables.length})</span>
+                          {sqlResult.active_database && (
+                            <span className="font-mono text-[11px] text-indigo-300 normal-case">
+                              db: {sqlResult.active_database}
+                            </span>
+                          )}
+                        </div>
+                        {sqlResult.tables.map((tbl) => (
+                          <div
+                            key={tbl.name}
+                            className="rounded-lg border border-slate-800 bg-slate-900/70 overflow-hidden"
+                          >
+                            <div className="flex items-center justify-between px-3 py-2 bg-slate-900 border-b border-slate-800">
+                              <span className="text-xs font-semibold text-sky-300 font-mono">
+                                {tbl.name}
+                              </span>
+                              <span className="text-[11px] text-slate-400 font-mono">
+                                {tbl.row_count} row(s) · {tbl.columns.length} col(s)
+                              </span>
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-xs font-mono">
+                                <thead>
+                                  <tr className="bg-slate-950/70 border-b border-slate-800 text-slate-300">
+                                    {tbl.columns.map((col) => (
+                                      <th key={col.name} className="px-3 py-2 font-semibold whitespace-nowrap">
+                                        <span>{col.name}</span>
+                                        <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                                          {col.type}{col.pk ? " PK" : ""}
+                                        </span>
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-800/70">
+                                  {tbl.rows.length === 0 ? (
+                                    <tr>
+                                      <td
+                                        colSpan={tbl.columns.length || 1}
+                                        className="px-3 py-3 text-slate-500 italic"
+                                      >
+                                        No rows inserted yet
+                                      </td>
+                                    </tr>
+                                  ) : (
+                                    tbl.rows.map((row, rIdx) => (
+                                      <tr key={rIdx} className="hover:bg-slate-800/40">
+                                        {row.map((cell, cIdx) => (
+                                          <td key={cIdx} className="px-3 py-1.5 text-slate-200 whitespace-nowrap">
+                                            {cell === null ? (
+                                              <span className="text-slate-500 italic">NULL</span>
+                                            ) : (
+                                              String(cell)
+                                            )}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))
+                                  )}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : output && status === "success" && (
                   <pre className="text-green-400 font-mono text-xs sm:text-sm leading-6 whitespace-pre-wrap">
                     {output}
                   </pre>

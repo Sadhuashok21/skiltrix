@@ -330,7 +330,7 @@ import java.net.URL;
 
 public class GeminiApi {
 
-    private static final String API_KEY = "{API_KEY}";
+    private static final String API_KEY = "AQ.Ab8RN6IVTBHlXqyjOvOINnrvthZGw75Th4UX39sKrXiS1phtvw";
 
     private static final String MODEL = "gemini-3.5-flash";
 

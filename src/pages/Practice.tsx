@@ -483,7 +483,7 @@ export default function Practice() {
                 <Trophy className="w-14 h-14 text-amber-500 mx-auto mb-3" />
                 <h2
                   className="text-xl font-bold text-green-600 mb-1"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   Accepted!
                 </h2>
@@ -516,7 +516,7 @@ export default function Practice() {
                       <div
                         className="font-bold text-green-700"
                         style={{
-                          fontFamily: "'Plus Jakarta Sans', sans-serif",
+                          fontFamily: "var(--font-interface)",
                         }}
                       >
                         {s.value}
@@ -544,7 +544,7 @@ export default function Practice() {
                     </span>
                     <h2
                       className="text-lg font-bold text-slate-900"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                      style={{ fontFamily: "var(--font-interface)" }}
                     >
                       {activeProblem?.title || "Loading problem…"}
                     </h2>
@@ -984,7 +984,7 @@ export default function Practice() {
           </nav>
           <h1
             className="text-3xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Coding Lab
           </h1>
@@ -1062,12 +1062,6 @@ export default function Practice() {
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <Link
-            to="/placement-preparation"
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-md hover:shadow-indigo-500/20 whitespace-nowrap"
-          >
-            Placement Prep (11 Mocks) →
-          </Link>
           <Link
             to="/codelab/assessment/asmt_amazon_sde1"
             className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition-all border border-slate-700 whitespace-nowrap"

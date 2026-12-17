@@ -15,6 +15,10 @@ import {
   Flag,
   ArrowRight,
   ArrowLeft,
+  Clock,
+  Search,
+  BarChart3,
+  CheckCircle2,
 } from "lucide-react"
 import { renderInlineMarkdown } from "../utils/markdownRenderer"
 
@@ -128,6 +132,8 @@ export default function Quizzes() {
   const [marked, setMarked] = useState<number[]>([])
   const [showExplain, setShowExplain] = useState(false)
   const [apiError, setApiError] = useState("")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [difficultyFilter, setDifficultyFilter] = useState<string>("All")
 
   const startQuiz = async (q: QuizCardData) => {
     setSelectedQuiz(q)
@@ -244,13 +250,13 @@ export default function Quizzes() {
           </div>
           <h2
             className="text-3xl font-extrabold mb-1"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             {grade.label}
           </h2>
           <div
             className="text-6xl font-extrabold my-4"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             {pct}%
           </div>
@@ -269,15 +275,12 @@ export default function Quizzes() {
           ].map((s) => (
             <div
               key={s.label}
-              className="bg-white rounded-xl border border-slate-200 p-4 text-center"
+              className="bg-white dark:bg-slate-900 rounded-xl border border-[#E5E7EB] dark:border-slate-800 p-4 text-center"
             >
-              <div
-                className="text-xl font-bold text-slate-900"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
+              <div className="text-xl font-bold text-[#202124] dark:text-white">
                 {s.value}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">{s.label}</div>
+              <div className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">{s.label}</div>
             </div>
           ))}
         </div>
@@ -289,14 +292,14 @@ export default function Quizzes() {
             return (
               <div
                 key={i}
-                className="bg-white rounded-xl border border-slate-200 p-4"
+                className="bg-white dark:bg-slate-900 rounded-xl border border-[#E5E7EB] dark:border-slate-800 p-4"
               >
                 <div className="flex items-start gap-3">
                   <div className="flex-1">
-                    <p className="text-sm font-semibold text-slate-900 mb-2">
+                    <p className="text-sm font-semibold text-[#202124] dark:text-white mb-2">
                       {q.q}
                     </p>
-                    <p className="text-xs text-slate-600">Your answer: <strong>{chosen === null ? "Not answered" : q.options[chosen]}</strong></p>
+                    <p className="text-xs text-[#606060] dark:text-slate-400">Your answer: <strong className="text-[#202124] dark:text-slate-200">{chosen === null ? "Not answered" : q.options[chosen]}</strong></p>
                   </div>
                 </div>
               </div>
@@ -307,13 +310,13 @@ export default function Quizzes() {
         <div className="flex gap-3 justify-center">
           <button
             onClick={() => selectedQuiz && void startQuiz(selectedQuiz)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors"
+            className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors cursor-pointer"
           >
             Retry Quiz
           </button>
           <button
             onClick={() => setState("browse")}
-            className="bg-white border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors"
+            className="bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-700 hover:border-[#2563EB] text-[#202124] dark:text-slate-200 font-semibold px-6 py-2.5 rounded-xl text-sm transition-colors cursor-pointer"
           >
             Browse Quizzes
           </button>
@@ -329,24 +332,21 @@ export default function Quizzes() {
     return (
       <div className="max-w-2xl mx-auto px-4 py-10">
         {/* Quiz header */}
-        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-6">
           <div>
-            <p className="text-xs text-slate-400 mb-0.5">
+            <p className="text-xs text-[#606060] dark:text-slate-400 mb-0.5">
               {selectedQuiz?.title}
             </p>
-            <h2
-              className="font-bold text-slate-900"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
+            <h2 className="font-bold text-[#202124] dark:text-white">
               Question {currentQ + 1}{" "}
-              <span className="text-slate-400 font-normal">
+              <span className="text-[#606060] dark:text-slate-400 font-normal">
                 of {questions.length}
               </span>
             </h2>
           </div>
           <button
             onClick={() => setState("browse")}
-            className="text-xs text-slate-400 hover:text-red-500"
+            className="text-xs text-[#606060] dark:text-slate-400 hover:text-red-500 cursor-pointer"
           >
             Exit quiz
           </button>
@@ -359,23 +359,20 @@ export default function Quizzes() {
               key={i}
               className={`h-1.5 flex-1 rounded-full transition-all ${
                 answers[i] !== null
-                  ? "bg-indigo-500"
+                  ? "bg-[#2563EB]"
                   : i === currentQ
-                    ? "bg-indigo-600"
+                    ? "bg-[#1D4ED8]"
                     : marked.includes(i)
                       ? "bg-amber-400"
-                      : "bg-slate-200"
+                      : "bg-[#E5E7EB] dark:bg-slate-800"
               }`}
             />
           ))}
         </div>
 
         {/* Question */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-5">
-          <p
-            className="text-lg font-semibold text-slate-900 leading-relaxed"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-          >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E5E7EB] dark:border-slate-800 p-6 mb-5">
+          <p className="text-lg font-semibold text-[#202124] dark:text-white leading-relaxed">
             {renderInlineMarkdown(q.q)}
           </p>
         </div>
@@ -384,23 +381,22 @@ export default function Quizzes() {
         <div className="space-y-3 mb-6">
           {q.options.map((opt, i) => {
             const isSelected = selected === i || answered === i
-            const showResult = answered !== null || selected !== null
 
             let cls =
-              "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
+              "border-[#E5E7EB] dark:border-slate-800 bg-white dark:bg-slate-900 text-[#202124] dark:text-slate-200 hover:border-[#2563EB]/60"
             if (isSelected)
-              cls = "border-indigo-500 bg-indigo-50 text-indigo-800"
+              cls = "border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1E40AF] dark:text-blue-200"
 
             return (
               <button
                 key={i}
                 onClick={() => selectAnswer(i)}
-                className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left font-medium text-sm transition-all ${cls}`}
+                className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left font-medium text-sm transition-all cursor-pointer ${cls}`}
               >
                 <span
-                  className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 text-xs font-bold ${
+                  className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 text-xs font-bold ${
                     isSelected
-                      ? "border-indigo-600 bg-indigo-600 text-white"
+                      ? "border-[#2563EB] bg-[#2563EB] text-white"
                       : "border-current"
                   }`}
                 >
@@ -414,12 +410,12 @@ export default function Quizzes() {
 
         {/* Explanation */}
         {selected !== null && showExplain && (
-          <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 mb-5">
-            <h4 className="text-sm font-bold text-indigo-900 mb-1 flex items-center gap-1.5">
+          <div className="bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#DBEAFE] dark:border-blue-900 rounded-xl p-4 mb-5">
+            <h4 className="text-sm font-bold text-[#1E40AF] dark:text-blue-200 mb-1 flex items-center gap-1.5">
               <Lightbulb className="w-4 h-4 text-amber-500" />
               <span>Explanation</span>
             </h4>
-            <p className="text-sm text-indigo-800">{renderInlineMarkdown(q.explanation)}</p>
+            <p className="text-sm text-[#1E3A8A] dark:text-blue-300">{renderInlineMarkdown(q.explanation)}</p>
           </div>
         )}
 
@@ -471,7 +467,7 @@ export default function Quizzes() {
           <button
             onClick={goNext}
             disabled={selected === null}
-            className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <span>{currentQ === questions.length - 1 ? "Submit Quiz" : "Next"}</span>
             <ArrowRight className="w-4 h-4" />
@@ -481,106 +477,205 @@ export default function Quizzes() {
     )
   }
 
+  const completedCount = quizTopics.filter((q) => q.attempts > 0).length
+  const takenWithScore = quizTopics.filter((q) => q.bestScore > 0)
+  const avgBestScore = takenWithScore.length
+    ? Math.round(takenWithScore.reduce((acc, q) => acc + q.bestScore, 0) / takenWithScore.length)
+    : 0
+
+  const filteredQuizzes = quizTopics.filter((q) => {
+    const matchesDiff = difficultyFilter === "All" || q.difficulty === difficultyFilter
+    const matchesSearch =
+      !searchQuery.trim() || q.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    return matchesDiff && matchesSearch
+  })
+
   return (
-    <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-8">
-      <div className="mb-8">
-        <nav className="flex items-center gap-2 text-xs text-slate-400 mb-3">
-          <Link to="/" className="hover:text-indigo-600">
-            Home
-          </Link>
-          <span>/</span>
-          <span className="text-slate-700">Quizzes</span>
-        </nav>
-        <h1
-          className="text-3xl font-extrabold text-slate-900 mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-        >
-          Quizzes
-        </h1>
-        <p className="text-slate-500">
-          Test your knowledge and track improvement across topics
-        </p>
-        {apiError && <p className="mt-3 text-sm text-red-600">{apiError}</p>}
+    <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-7 space-y-6">
+      {/* Header & Summary */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <nav className="flex items-center gap-2 text-xs text-[#606060] dark:text-slate-400 mb-2">
+            <Link to="/" className="hover:text-[#2563EB] transition-colors">
+              Home
+            </Link>
+            <span>/</span>
+            <span className="text-[#202124] dark:text-slate-200 font-medium">Quizzes</span>
+          </nav>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#202124] dark:text-white tracking-tight">
+            Skill Quizzes
+          </h1>
+          <p className="text-sm text-[#606060] dark:text-slate-400 mt-1">
+            Test your knowledge and track your progress across core engineering topics.
+          </p>
+          {apiError && <p className="mt-2 text-sm text-red-600">{apiError}</p>}
+        </div>
+
+        {/* Compact Stats */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800">
+            <BookOpen className="w-4 h-4 text-[#2563EB]" />
+            <div>
+              <div className="text-xs font-bold text-[#202124] dark:text-white">{quizTopics.length}</div>
+              <div className="text-[11px] text-[#606060] dark:text-slate-400">Quizzes</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div>
+              <div className="text-xs font-bold text-[#202124] dark:text-white">{completedCount}</div>
+              <div className="text-[11px] text-[#606060] dark:text-slate-400">Attempted</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800">
+            <BarChart3 className="w-4 h-4 text-[#2563EB]" />
+            <div>
+              <div className="text-xs font-bold text-[#202124] dark:text-white">
+                {avgBestScore > 0 ? `${avgBestScore}%` : "—"}
+              </div>
+              <div className="text-[11px] text-[#606060] dark:text-slate-400">Avg. Best</div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-        {quizTopics.map((quiz) => (
-          <div
-            key={quiz.id}
-            className="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-md hover:border-indigo-200 transition-all"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center">
-                <TechIcon name={quiz.icon || quiz.title} className="w-5 h-5 text-indigo-600" />
-              </div>
-              <span
-                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                  quiz.difficulty === "Beginner"
-                    ? "bg-green-100 text-green-700"
-                    : quiz.difficulty === "Intermediate"
-                      ? "bg-amber-100 text-amber-700"
-                      : quiz.difficulty === "Advanced"
-                        ? "bg-red-100 text-red-700"
-                        : "bg-purple-100 text-purple-700"
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E5E7EB] dark:border-slate-800">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          {["All", "Beginner", "Intermediate", "Advanced"].map((level) => {
+            const active = difficultyFilter === level
+            return (
+              <button
+                key={level}
+                type="button"
+                onClick={() => setDifficultyFilter(level)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[#F5F5F5] dark:bg-slate-800 text-[#606060] dark:text-slate-300 hover:bg-[#E5E7EB] dark:hover:bg-slate-700"
                 }`}
               >
-                {quiz.difficulty}
-              </span>
-            </div>
-            <h3
-              className="font-bold text-slate-900 mb-1 leading-snug text-sm"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              {quiz.title}
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              {quiz.questions} questions · ~{quiz.time}
-            </p>
+                {level}
+              </button>
+            )
+          })}
+        </div>
 
-            <div className="space-y-2 text-xs text-slate-500 mb-4">
-              <div className="flex items-center justify-between">
-                <span>Best score</span>
-                <span
-                  className={`font-semibold ${
-                    quiz.bestScore >= 80
-                      ? "text-green-600"
-                      : quiz.bestScore > 0
-                        ? "text-amber-600"
-                        : "text-slate-400"
-                  }`}
-                >
-                  {quiz.bestScore > 0 ? `${quiz.bestScore}%` : "Not taken"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Attempts</span>
-                <span className="font-semibold text-slate-700">
-                  {quiz.attempts}x
-                </span>
-              </div>
-            </div>
-
-            {quiz.bestScore > 0 && (
-              <div className="h-1.5 bg-slate-100 rounded-full mb-4">
-                <div
-                  className={`h-full rounded-full ${
-                    quiz.bestScore >= 80 ? "bg-green-500" : "bg-amber-400"
-                  }`}
-                  style={{ width: `${quiz.bestScore}%` }}
-                />
-              </div>
-            )}
-
-            <button
-              onClick={() => startQuiz(quiz)}
-              className="w-full inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
-            >
-              <span>{quiz.attempts > 0 ? "Retake Quiz" : "Start Quiz"}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 text-[#606060] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search quizzes..."
+            className="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-700 text-[#202124] dark:text-slate-100 placeholder:text-[#606060] focus:outline-none focus:border-[#2563EB]"
+          />
+        </div>
       </div>
+
+      {/* Quiz Grid */}
+      {filteredQuizzes.length === 0 ? (
+        <div className="text-center py-14 rounded-2xl bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800">
+          <p className="text-sm font-medium text-[#202124] dark:text-white">No quizzes match your filter.</p>
+          <p className="text-xs text-[#606060] dark:text-slate-400 mt-1">
+            Try clearing the search query or selecting All difficulty levels.
+          </p>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filteredQuizzes.map((quiz) => {
+            const hasBest = quiz.bestScore > 0
+            return (
+              <div
+                key={quiz.id}
+                className="group flex flex-col justify-between bg-white dark:bg-slate-900 rounded-2xl border border-[#E5E7EB] dark:border-slate-800 p-5 hover:border-[#2563EB]/60 hover:shadow-sm transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-900/60 flex items-center justify-center">
+                      <TechIcon name={quiz.icon || quiz.title} className="w-5 h-5 text-[#2563EB]" />
+                    </div>
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                        quiz.difficulty === "Beginner"
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          : quiz.difficulty === "Intermediate"
+                            ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                            : quiz.difficulty === "Advanced"
+                              ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                              : "bg-[#EFF6FF] text-[#2563EB] dark:bg-blue-950/50 dark:text-blue-300"
+                      }`}
+                    >
+                      {quiz.difficulty}
+                    </span>
+                  </div>
+
+                  <h3 className="font-semibold text-[#202124] dark:text-white leading-snug text-[15px] mb-1.5 group-hover:text-[#2563EB] transition-colors">
+                    {quiz.title}
+                  </h3>
+
+                  <div className="flex items-center gap-3 text-xs text-[#606060] dark:text-slate-400 mb-4">
+                    <span>{quiz.questions} questions</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      ~{quiz.time}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="pt-3 border-t border-[#F1F5F9] dark:border-slate-800/80 space-y-2 text-xs text-[#606060] dark:text-slate-400 mb-4">
+                    <div className="flex items-center justify-between">
+                      <span>Best score</span>
+                      <span
+                        className={`font-semibold ${
+                          quiz.bestScore >= 80
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : hasBest
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-[#606060] dark:text-slate-500"
+                        }`}
+                      >
+                        {hasBest ? `${quiz.bestScore}%` : "Not taken"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Attempts</span>
+                      <span className="font-medium text-[#202124] dark:text-slate-300">
+                        {quiz.attempts}x
+                      </span>
+                    </div>
+                  </div>
+
+                  {hasBest && (
+                    <div className="h-1.5 bg-[#F1F5F9] dark:bg-slate-800 rounded-full overflow-hidden mb-4">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          quiz.bestScore >= 80 ? "bg-emerald-500" : "bg-[#2563EB]"
+                        }`}
+                        style={{ width: `${quiz.bestScore}%` }}
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    onClick={() => startQuiz(quiz)}
+                    className={`w-full inline-flex items-center justify-center gap-1.5 font-semibold py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
+                      quiz.attempts > 0
+                        ? "bg-[#EFF6FF] dark:bg-blue-950/60 hover:bg-[#DBEAFE] dark:hover:bg-blue-900/70 text-[#2563EB] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-800"
+                        : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
+                    }`}
+                  >
+                    <span>{quiz.attempts > 0 ? "Retake Quiz" : "Start Quiz"}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

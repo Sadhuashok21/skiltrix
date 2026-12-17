@@ -60,7 +60,7 @@ export default function Terms() {
       <div className="mb-8">
         <h1
           className="text-3xl font-extrabold text-slate-900 mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Terms of Service
         </h1>
@@ -106,7 +106,7 @@ export default function Terms() {
             >
               <h2
                 className="text-lg font-bold text-slate-900 mb-3"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {s.title}
               </h2>

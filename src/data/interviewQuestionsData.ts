@@ -148,7 +148,7 @@ export const DEFAULT_INTERVIEW_QUESTIONS: InterviewQuestion[] = [
     question: "What are the core rules of React Hooks?",
     shortAnswer: "1. Only call Hooks at the top level of your React function. 2. Only call Hooks from React components or custom hooks.",
     explanation: "Never call Hooks inside loops, conditions, or nested functions. This ensures Hooks are called in the exact same order on every render, allowing React to preserve internal state across renders.",
-    code: `function MyComponent() {\n  // ✅ Valid: Top level\n  const [val, setVal] = useState(0);\n\n  // ❌ Invalid: Conditional hook\n  // if (val > 0) useEffect(...)\n}`,
+    code: `function MyComponent() {\n  // Valid: Top level\n  const [val, setVal] = useState(0);\n\n  // Invalid: Conditional hook\n  // if (val > 0) useEffect(...)\n}`,
     tags: ["react", "hooks", "lifecycle"],
     frequentCompanies: ["Amazon", "Razorpay", "CRED"],
   },

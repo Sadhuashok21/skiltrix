@@ -434,7 +434,7 @@ export default function MonacoEditorPanel({
             options={{
               readOnly: isActiveLocked,
               fontSize: 14,
-              fontFamily: "'Fira Code', 'Cascadia Code', Consolas, monospace",
+              fontFamily: "var(--font-code)",
               tabSize: 4,
               insertSpaces: true,
               automaticLayout: true,

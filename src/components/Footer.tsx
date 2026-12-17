@@ -19,7 +19,7 @@ export default function Footer() {
               <div>
                 <span
                   style={{
-                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    fontFamily: "var(--font-interface)",
                     fontWeight: 800,
                   }}
                   className="text-xl text-slate-900 dark:text-white leading-none block font-extrabold"
@@ -158,19 +158,20 @@ export default function Footer() {
           <p className="text-sm text-slate-500 dark:text-slate-400">
             © 2026 <strong className="font-semibold text-slate-700 dark:text-slate-300">SkilTrix</strong>. Developed by <strong className="font-semibold text-slate-700 dark:text-slate-300">Ascentracore Solutions</strong>. All rights reserved.
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {[
-              { name: "Twitter", href: "https://x.com/ascentracore" },
-              { name: "GitHub", href: "https://github.com/ascentracoresolutions" },
-              { name: "LinkedIn", href: "https://linkedin.com/company/ascentracoresolutions" },
-              { name: "Discord", href: "https://discord.gg" },
+              { name: "YouTube", href: "https://www.youtube.com/@AscentracoreSolutions" },
+              { name: "LinkedIn", href: "https://www.linkedin.com/company/ascentracore-solutions/" },
+              { name: "Instagram", href: "https://www.instagram.com/ascentracoresolutions/" },
+              { name: "Telegram", href: "https://t.me/ashokspaceflightsimulator" },
+              { name: "Facebook", href: "https://www.facebook.com/profile.php?id=61576907961314#" },
             ].map((s) => (
               <a
                 key={s.name}
                 href={s.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                className="text-sm text-slate-500 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
               >
                 {s.name}
               </a>

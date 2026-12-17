@@ -88,7 +88,7 @@ export default function DjangoTutorials() {
           </div>
           <h1
             className="text-3xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Django & Backend Tutorials
           </h1>

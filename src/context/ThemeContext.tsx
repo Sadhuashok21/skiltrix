@@ -17,19 +17,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (saved === 'dark' || saved === 'light' || saved === 'system') {
       return saved as Theme;
     }
-    // Default to dark or system
-    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'dark';
+    // Default to light theme
+    return 'light';
   });
 
   const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
+    if (typeof window === 'undefined') return false;
     const saved = localStorage.getItem('skiltrix_theme') || localStorage.getItem('theme');
-    if (saved === 'light') return false;
     if (saved === 'dark') return true;
-    return window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+    if (saved === 'light') return false;
+    return false;
   });
 
   const applyThemeClasses = useCallback((dark: boolean) => {

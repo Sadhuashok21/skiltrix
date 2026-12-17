@@ -141,7 +141,7 @@ export default function Courses() {
         </nav>
         <h1
           className="text-3xl font-extrabold text-slate-900 mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Explore Courses
         </h1>
@@ -248,7 +248,7 @@ export default function Courses() {
           </div>
           <h3
             className="text-lg font-semibold text-slate-900 dark:text-white mb-2"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             No courses found
           </h3>
@@ -267,7 +267,7 @@ export default function Courses() {
           </button>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filtered.map((course) => {
             const isEnrolled =
               enrolledCourseIds.has(course.id) ||
@@ -289,9 +289,9 @@ export default function Courses() {
               <Link
                 key={course.id}
                 to={course.url || `/courses/${course.id}`}
-                className="group flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-xl hover:border-indigo-300 dark:hover:border-indigo-700 hover:-translate-y-0.5 transition-all duration-200"
+                className="group flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-[#E5E7EB] dark:border-slate-800 overflow-hidden hover:shadow-lg hover:border-[#2563EB]/60 dark:hover:border-blue-700 transition-all duration-200"
               >
-                <div className="relative h-44 overflow-hidden bg-gradient-to-br from-slate-100 via-indigo-50/60 to-slate-200 dark:from-slate-800 dark:via-slate-900 dark:to-indigo-950/60">
+                <div className="relative aspect-video overflow-hidden bg-[#F5F5F5] dark:bg-slate-800">
                   {getStImageUrl(course.image) ? (
                     <img
                       src={getStImageUrl(course.image)}
@@ -343,13 +343,13 @@ export default function Courses() {
                         className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                           (course.price || 0) > 0
                             ? "bg-amber-50 text-amber-800 border border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60"
-                            : "bg-emerald-50 text-emerald-700 border border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60"
+                            : "bg-emerald-50 text-blue-700 border border-emerald-200/70 dark:bg-blue-950/50 dark:text-blue-300 dark:border-emerald-800/60"
                         }`}
                       >
                         {(course.price || 0) > 0 ? `₹${(course.price || 0).toLocaleString("en-IN")}` : "Free"}
                       </span>
                       {(course.price || 0) > 0 && (course.discount_percent || 0) > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-blue-700 dark:text-blue-300 border border-emerald-500/30">
                           {Math.round(course.discount_percent || 0)}% OFF
                         </span>
                       )}
@@ -357,8 +357,8 @@ export default function Courses() {
                   </div>
 
                   <h3
-                    className="font-bold text-base text-slate-900 dark:text-white mb-1.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-snug line-clamp-2 min-h-[2.75rem]"
-                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                    className="font-bold text-sm text-[#202124] dark:text-white mb-1 group-hover:text-[#2563EB] transition-colors leading-snug line-clamp-2 min-h-[2.5rem]"
+                    style={{ fontFamily: "var(--font-interface)" }}
                   >
                     {course.title}
                   </h3>
@@ -391,14 +391,14 @@ export default function Courses() {
                               <span className="text-xs text-slate-500 dark:text-slate-400">
                                 {course.progress >= 100 ? "Completed" : "In progress"}
                               </span>
-                              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                              <span className="text-xs font-bold text-emerald-600 dark:text-blue-400">
                                 {course.progress}%
                               </span>
                             </div>
                             <ProgressBar value={course.progress} />
                           </div>
                         )}
-                        <span className="inline-flex items-center justify-center gap-2 w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:border-emerald-800/60 dark:text-emerald-300 text-sm font-semibold py-2.5 rounded-xl transition-colors">
+                        <span className="inline-flex items-center justify-center gap-2 w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:border-emerald-800/60 dark:text-blue-300 text-sm font-semibold py-2.5 rounded-xl transition-colors">
                           <CheckCircle2 className="w-4 h-4 shrink-0" />
                           <span>{course.progress > 0 ? `Enrolled • ${course.progress}%` : "Enrolled"}</span>
                           <ArrowRight className="w-4 h-4" />

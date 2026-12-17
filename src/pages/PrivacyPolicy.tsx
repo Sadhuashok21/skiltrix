@@ -74,7 +74,7 @@ export default function PrivacyPolicy() {
         </div>
         <h1
           className="text-3xl font-extrabold text-slate-900 mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Privacy Policy
         </h1>

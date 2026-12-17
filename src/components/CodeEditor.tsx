@@ -218,7 +218,7 @@ export default function CodeEditor({
         options={{
           readOnly,
           fontSize: fontSizeVal,
-          fontFamily: "'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace",
+          fontFamily: "var(--font-code)",
           fontLigatures: true,
           tabSize: 4,
           insertSpaces: true,

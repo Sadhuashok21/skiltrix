@@ -39,7 +39,7 @@ export default function About() {
           </div>
           <h1
             className="text-4xl md:text-5xl font-extrabold text-white mb-2"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             About <span className="text-indigo-400">SkilTrix</span>
           </h1>
@@ -59,7 +59,7 @@ export default function About() {
           <div>
             <h2
               className="text-3xl font-extrabold text-slate-900 mb-4"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               Our Mission
             </h2>
@@ -106,7 +106,7 @@ export default function About() {
                 </div>
                 <h3
                   className="font-bold text-slate-900 text-sm mb-1"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   {c.title}
                 </h3>
@@ -122,7 +122,7 @@ export default function About() {
         <div className="max-w-[1440px] mx-auto px-4 lg:px-8">
           <h2
             className="text-3xl font-extrabold text-slate-900 text-center mb-10"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Our Learning Philosophy
           </h2>
@@ -168,7 +168,7 @@ export default function About() {
                 </div>
                 <h3
                   className="font-bold text-slate-900 mb-1.5"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   {v.title}
                 </h3>
@@ -195,7 +195,7 @@ export default function About() {
                 </span>
                 <h3
                   className="text-2xl md:text-3xl font-extrabold text-white mt-1"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   Developed by Ascentracore Solutions
                 </h3>
@@ -220,7 +220,7 @@ export default function About() {
       <section className="max-w-[1440px] mx-auto px-4 lg:px-8 py-16">
         <h2
           className="text-3xl font-extrabold text-slate-900 text-center mb-10"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           The Team Behind SkilTrix
         </h2>
@@ -237,7 +237,7 @@ export default function About() {
               </div>
               <h3
                 className="font-bold text-slate-900 text-lg"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {m.name}
               </h3>
@@ -252,7 +252,7 @@ export default function About() {
         <div className="max-w-[1440px] mx-auto px-4 lg:px-8 text-center">
           <h2
             className="text-3xl font-extrabold text-white mb-3"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Ready to start your journey?
           </h2>

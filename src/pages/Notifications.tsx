@@ -143,7 +143,7 @@ export default function Notifications() {
           </nav>
           <h1
             className="text-2xl font-extrabold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Notifications{" "}
             {unreadCount > 0 && (
@@ -229,7 +229,7 @@ export default function Notifications() {
             </div>
             <h3
               className="font-semibold text-slate-900 mb-1"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               No notifications here
             </h3>

@@ -98,7 +98,7 @@ export default function OutputTerminalPanel({
       term = new XTerm({
         cursorBlink: true,
         fontSize: 13,
-        fontFamily: "'Fira Code', 'Cascadia Code', monospace",
+        fontFamily: "var(--font-code)",
         theme: {
           background: "#11111b",
           foreground: "#cdd6f4",

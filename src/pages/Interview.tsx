@@ -136,7 +136,7 @@ export default function Interview() {
               </div>
               <h1
                 className="text-xl font-bold text-slate-900 mb-4"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {renderInlineMarkdown(selectedQ.question)}
               </h1>
@@ -152,7 +152,7 @@ export default function Interview() {
 
               <h3
                 className="font-bold text-slate-900 mb-2"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Detailed Explanation
               </h3>
@@ -164,7 +164,7 @@ export default function Interview() {
                 <div className="mb-5">
                   <h3
                     className="font-bold text-slate-900 mb-2"
-                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                    style={{ fontFamily: "var(--font-interface)" }}
                   >
                     Code Example
                   </h3>
@@ -187,7 +187,7 @@ export default function Interview() {
               <div className="mt-5 pt-5 border-t border-slate-100">
                 <h3
                   className="font-bold text-slate-900 mb-2 flex items-center gap-1.5"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   <AlertTriangle className="w-4 h-4 text-amber-500" />
                   <span>Key Interview Takeaway</span>
@@ -202,7 +202,7 @@ export default function Interview() {
             <div className="bg-white rounded-xl border border-slate-200 p-5">
               <h3
                 className="font-bold text-slate-900 mb-3"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Related Questions
               </h3>
@@ -228,7 +228,7 @@ export default function Interview() {
             <div className="bg-white rounded-xl border border-slate-200 p-5">
               <h3
                 className="font-bold text-slate-900 mb-3"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 Practice This
               </h3>
@@ -251,7 +251,7 @@ export default function Interview() {
               <div className="bg-white rounded-xl border border-slate-200 p-5">
                 <h3
                   className="font-bold text-slate-900 mb-3"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   Tags
                 </h3>
@@ -272,7 +272,7 @@ export default function Interview() {
               <div className="bg-white rounded-xl border border-slate-200 p-5">
                 <h3
                   className="font-bold text-slate-900 mb-3"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  style={{ fontFamily: "var(--font-interface)" }}
                 >
                   Asked at Companies
                 </h3>
@@ -312,7 +312,7 @@ export default function Interview() {
         </nav>
         <h1
           className="text-3xl font-extrabold text-slate-900 mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Interview Questions
         </h1>
@@ -337,7 +337,7 @@ export default function Interview() {
           </div>
           <h3
             className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             All Questions
           </h3>
@@ -360,7 +360,7 @@ export default function Interview() {
             </div>
             <h3
               className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               {cat.name}
             </h3>
@@ -403,7 +403,7 @@ export default function Interview() {
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2
             className="font-bold text-slate-900"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             {activeCategory === "All"
               ? "All Questions"
@@ -427,7 +427,7 @@ export default function Interview() {
                 <div className="flex-1 min-w-0">
                   <p
                     className="text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors"
-                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                    style={{ fontFamily: "var(--font-interface)" }}
                   >
                     {q.question}
                   </p>

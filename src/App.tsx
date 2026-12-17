@@ -47,14 +47,21 @@ const Practice         = lazy(() => import("./pages/Practice"))
 const Videos           = lazy(() => import("./pages/Videos"))
 const Quizzes          = lazy(() => import("./pages/Quizzes"))
 const Progress         = lazy(() => import("./pages/Progress"))
+const Library          = lazy(() => import("./pages/Library"))
+const SearchResults    = lazy(() => import("./pages/SearchResults"))
+const SkilTrixAI       = lazy(() => import("./pages/SkilTrixAI"))
 const Community        = lazy(() => import("./pages/Community"))
 const Internships      = lazy(() => import("./pages/Internships"))
+const JobDetailPage    = lazy(() => import("./pages/JobDetailPage"))
 const Interview        = lazy(() => import("./pages/Interview"))
 const Profile          = lazy(() => import("./pages/Profile"))
 const Notifications    = lazy(() => import("./pages/Notifications"))
 const About            = lazy(() => import("./pages/About"))
 const CodeLabDashboard = lazy(() => import("./pages/CodeLabDashboard"))
 const CodeLabIDE       = lazy(() => import("./pages/CodeLabIDE"))
+const ProjectsMarketplace = lazy(() => import("./pages/ProjectsMarketplace"))
+const ProjectDetailPage   = lazy(() => import("./pages/ProjectDetailPage"))
+const CertificatesPage    = lazy(() => import("./pages/CertificatesPage"))
 const ABAPDashboard    = lazy(() => import("./pages/abap/ABAPDashboard"))
 const ABAPStudio       = lazy(() => import("./pages/abap/ABAPStudio"))
 const ABAPPricing      = lazy(() => import("./pages/abap/ABAPPricing"))
@@ -70,7 +77,6 @@ const DjangoTutorials      = lazy(() => import("./pages/DjangoTutorials"))
 const AssessmentView       = lazy(() => import("./pages/AssessmentView"))
 const AssessmentsHub       = lazy(() => import("./pages/AssessmentsHub"))
 const CodingAssessmentRunner = lazy(() => import("./pages/CodingAssessmentRunner"))
-const PlacementPreparation = lazy(() => import("./pages/PlacementPreparation"))
 const TutorialHub          = lazy(() => import("./pages/tutorials/TutorialHub"))
 const TutorialViewer       = lazy(() => import("./pages/tutorials/TutorialViewer"))
 const TutorialTryEditorPage = lazy(() => import("./pages/tutorials/TutorialTryEditorPage"))
@@ -187,7 +193,7 @@ function NotFoundPage() {
         </div>
         <h1
           className="text-3xl font-extrabold text-slate-900 mb-3"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Page Not Found
         </h1>
@@ -279,11 +285,14 @@ function RedirectToGlobalSignIn() {
       }
     })()
     const requestedReturnTo = searchParams.get("returnTo") || storedReturnTo || "/"
-    const safeReturnTo = requestedReturnTo.startsWith("/")
+    let safeReturnTo = requestedReturnTo.startsWith("/")
       && !requestedReturnTo.startsWith("//")
       && !requestedReturnTo.includes("\\")
       ? requestedReturnTo
       : "/"
+    if (/^\/(login|signup|auth)(\/|\?|$)/i.test(safeReturnTo)) {
+      safeReturnTo = "/"
+    }
     void initiateLogin({
       clientId: "skiltrix",
       accountsPortalUrl: resolveAccountsUrl(import.meta.env.VITE_ACCOUNTS_URL),
@@ -417,9 +426,9 @@ const SEO_ROUTES: Array<{
     description: 'Monitor your completed lessons, quiz scores, and coding milestones on SkilTrix.',
   },
   {
-    match: (p) => p === '/profile',
-    title: () => 'Your Profile & Certificates | SkilTrix',
-    description: 'Manage your SkilTrix profile, earned certificates, and learning preferences.',
+    match: (p) => p === '/profile' || p.startsWith('/profile/'),
+    title: () => 'Profile & Achievements | SkilTrix',
+    description: 'View SkilTrix learner profile, skills, earned badges, and completed courses.',
   },
   {
     match: (p) => p === '/notifications',
@@ -491,22 +500,6 @@ export default function App() {
             <Route path="/assessment/:assessmentId" element={<CodingAssessmentRunner />} />
             <Route path="/assessment/legacy/:assessmentId" element={<AssessmentView />} />
             <Route
-              path="/placement-preparation"
-              element={
-                <Layout>
-                  <PlacementPreparation />
-                </Layout>
-              }
-            />
-            <Route
-              path="/codelab/company-assessments"
-              element={
-                <Layout>
-                  <PlacementPreparation />
-                </Layout>
-              }
-            />
-            <Route
               path="/codelab"
               element={
                 <Layout>
@@ -533,6 +526,7 @@ export default function App() {
             ))}
 
             <Route path="/login" element={<RedirectToGlobalSignIn />} />
+            <Route path="/signup" element={<RedirectToGlobalSignIn />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
 
             {/* Standard Layout pages */}
@@ -542,6 +536,10 @@ export default function App() {
             <Route path="/tutorials/:trackSlug/:lessonSlug" element={<Layout noFooter><TutorialViewer /></Layout>} />
             <Route path="/tutorials/:trackSlug/:lessonSlug/try" element={<TutorialTryEditorPage />} />
             <Route path="/certificates/:certId" element={<Layout><CertificateViewPage /></Layout>} />
+            <Route path="/certificates" element={<Layout><CertificatesPage /></Layout>} />
+            <Route path="/projects"    element={<Layout><ProjectsMarketplace /></Layout>} />
+            <Route path="/projects/:projectKey" element={<Layout><ProjectDetailPage /></Layout>} />
+            <Route path="/my-learning" element={<Layout><Dashboard /></Layout>} />
             <Route path="/roadmaps"    element={<Layout><RoadmapDashboard /></Layout>} />
             <Route path="/roadmaps/:roadmapKey" element={<Layout><RoadmapDetail /></Layout>} />
             <Route path="/roadmap"     element={<Navigate to="/roadmaps" replace />} />
@@ -558,12 +556,17 @@ export default function App() {
             <Route path="/videos/:videoSlug" element={<Layout><Videos /></Layout>} />
             <Route path="/quizzes"     element={<Layout><Quizzes /></Layout>} />
             <Route path="/progress"    element={<Layout><Progress /></Layout>} />
+            <Route path="/library"     element={<Layout><Library /></Layout>} />
+            <Route path="/search"      element={<Layout><SearchResults /></Layout>} />
+            <Route path="/ai"          element={<Layout noFooter><SkilTrixAI /></Layout>} />
             <Route path="/community"   element={<Layout><Community /></Layout>} />
-            {/* Internships section hidden - redirects to Interview */}
-            <Route path="/internships" element={<Navigate to="/interview" replace />} />
-            <Route path="/internships/:company" element={<Navigate to="/interview" replace />} />
+            <Route path="/jobs-internships" element={<Layout><Internships /></Layout>} />
+            <Route path="/jobs-internships/:jobSlug" element={<Layout><JobDetailPage /></Layout>} />
+            <Route path="/internships" element={<Navigate to="/jobs-internships" replace />} />
+            <Route path="/internships/:company" element={<Navigate to="/jobs-internships" replace />} />
             <Route path="/interview"   element={<Layout><Interview /></Layout>} />
             <Route path="/profile"     element={<Layout><Profile /></Layout>} />
+            <Route path="/profile/:userId" element={<Layout><Profile /></Layout>} />
             <Route path="/notifications" element={<Layout><Notifications /></Layout>} />
             <Route path="/about"       element={<Layout><About /></Layout>} />
 

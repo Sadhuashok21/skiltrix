@@ -628,7 +628,7 @@ export default function SqlPlaygroundPanel({ projectId }: SqlPlaygroundPanelProp
             onChange={(val) => setQuery(val ?? "")}
             options={{
               fontSize: 13,
-              fontFamily: "'Fira Code', Consolas, monospace",
+              fontFamily: "var(--font-code)",
               minimap: { enabled: false },
               automaticLayout: true,
               wordWrap: "on",

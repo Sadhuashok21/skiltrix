@@ -98,7 +98,7 @@ export default function Progress() {
         </nav>
         <h1
           className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           My Progress
         </h1>
@@ -119,7 +119,7 @@ export default function Progress() {
             </div>
             <div
               className="text-2xl font-extrabold text-slate-900 dark:text-white"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              style={{ fontFamily: "var(--font-interface)" }}
             >
               {s.value}
             </div>
@@ -133,7 +133,7 @@ export default function Progress() {
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <h2
             className="font-bold text-slate-900 dark:text-white mb-4"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Course Completion
           </h2>
@@ -189,7 +189,7 @@ export default function Progress() {
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <h2
             className="font-bold text-slate-900 dark:text-white mb-4"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Quiz Performance
           </h2>
@@ -229,7 +229,7 @@ export default function Progress() {
         <div className="flex items-center justify-between mb-6">
           <h2
             className="font-bold text-slate-900 dark:text-white"
-            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            style={{ fontFamily: "var(--font-interface)" }}
           >
             Weekly Activity
           </h2>
@@ -286,7 +286,7 @@ export default function Progress() {
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <h2
           className="font-bold text-slate-900 dark:text-white mb-5"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: "var(--font-interface)" }}
         >
           Achievements & Badges
         </h2>
@@ -305,7 +305,7 @@ export default function Progress() {
               </div>
               <div
                 className="text-sm font-semibold text-slate-900 dark:text-white"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-interface)" }}
               >
                 {b.name}
               </div>

@@ -553,7 +553,7 @@ export default function AssessmentView() {
               Sign In to Continue
             </button>
             <Link
-              to="/placement-preparation"
+              to="/assessments"
               className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
             >
               Back
@@ -572,7 +572,7 @@ export default function AssessmentView() {
           <h2 className="text-xl font-bold text-white mb-2">Assessment Unavailable</h2>
           <p className="text-sm text-red-200 mb-6">{errorMsg || "Unable to find the requested assessment."}</p>
           <Link
-            to="/placement-preparation"
+            to="/assessments"
             className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition-all"
           >
             ← Return to Placement Prep
@@ -743,7 +743,7 @@ export default function AssessmentView() {
 
           <div className="mt-8 text-center pb-12">
             <Link
-              to="/placement-preparation"
+              to="/assessments"
               className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-6 py-3 rounded-xl transition-all shadow-lg shadow-indigo-600/30"
             >
               Return to Company Placement Dashboard →
@@ -777,7 +777,7 @@ export default function AssessmentView() {
       <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-4">
           <Link
-            to="/placement-preparation"
+            to="/assessments"
             className="text-xs text-slate-400 hover:text-white flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" /> Exit

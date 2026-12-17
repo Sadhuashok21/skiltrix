@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   ChevronRight,
   FolderTree,
+  FolderGit2,
   Home
 } from 'lucide-react';
 import Layout from '../Layout';
@@ -180,6 +181,7 @@ export const DynamicCoursePageResolver: React.FC = () => {
   const [courseInfo, setCourseInfo] = useState<CourseOverviewData | null>(null);
   const [syllabusTree, setSyllabusTree] = useState<SyllabusNode[]>([]);
   const [linkedVideos, setLinkedVideos] = useState<LinkedVideoItem[]>([]);
+  const [linkedProjects, setLinkedProjects] = useState<any[]>([]);
   const [syllabusSearch, setSyllabusSearch] = useState('');
   const [livePage, setLivePage] = useState<{
     title: string;
@@ -275,12 +277,36 @@ export const DynamicCoursePageResolver: React.FC = () => {
               ...data.course,
               description: data.course.description || seoDefault?.description || manifestFallback?.course.description || '',
             });
-            if (Array.isArray(data.tree) && data.tree.length > 0) {
-              setSyllabusTree(data.tree);
+            const moduleNodes: SyllabusNode[] = Array.isArray(data.modules)
+              ? data.modules
+                  .filter((m: any) => Array.isArray(m.items) && m.items.length > 0)
+                  .map((m: any) => ({
+                    page_id: m.module_id,
+                    title: m.title,
+                    slug: m.module_id,
+                    url_path: m.items[0]?.url_path || `/courses/${cleanSlug}/`,
+                    status: 'published',
+                    order: m.sequence_number || 1,
+                    children: m.items.map((it: any) => ({
+                      page_id: it.page_id,
+                      title: it.title,
+                      slug: it.slug,
+                      url_path: it.url_path,
+                      status: it.status || 'published',
+                      order: it.sequence_number || 1,
+                      children: [],
+                    })),
+                  }))
+              : [];
+
+            const directTree = Array.isArray(data.tree) ? data.tree : [];
+            if (moduleNodes.length > 0 || directTree.length > 0) {
+              setSyllabusTree([...moduleNodes, ...directTree]);
             } else if (manifestFallback) {
               setSyllabusTree(manifestFallback.tree);
             }
             setLinkedVideos(Array.isArray(data.videos) ? data.videos : []);
+            setLinkedProjects(Array.isArray(data.projects) ? data.projects : []);
             setIsCourseOverview(true);
             setLoading(false);
           } else if (!manifestFallback) {
@@ -316,7 +342,15 @@ export const DynamicCoursePageResolver: React.FC = () => {
         .then(res => (res.ok ? res.json() : null))
         .then(async (navData) => {
           if (!isMounted) return;
-          const matchedNode = navData?.tree ? findNodeByPath(navData.tree) : null;
+          let matchedNode = navData?.tree ? findNodeByPath(navData.tree) : null;
+          if (!matchedNode && Array.isArray(navData?.modules)) {
+            for (const mod of navData.modules) {
+              if (Array.isArray(mod.items)) {
+                matchedNode = findNodeByPath(mod.items);
+                if (matchedNode) break;
+              }
+            }
+          }
           if (matchedNode?.page_id) {
             const pageRes = await fetch(`${apiBase}/api/cms/pages/${matchedNode.page_id}/`);
             if (pageRes.ok) {
@@ -407,10 +441,10 @@ export const DynamicCoursePageResolver: React.FC = () => {
             },
           }}
         />
-        <div className="py-10 px-4 sm:px-6 lg:px-8 transition-colors">
-          <div className="max-w-5xl mx-auto">
+        <div className="py-6 sm:py-10 px-3 sm:px-6 lg:px-8 overflow-x-hidden transition-colors">
+          <div className="max-w-5xl mx-auto min-w-0">
             {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-6">
+            <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-slate-500 dark:text-slate-400 mb-5">
               <Link to="/" className="hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1">
                 <Home size={14} />
                 <span>Home</span>
@@ -424,7 +458,7 @@ export const DynamicCoursePageResolver: React.FC = () => {
             </nav>
 
             {/* Hero Banner */}
-            <div className="p-8 sm:p-10 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900/90 dark:to-indigo-950/40 border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-2xl mb-10 flex flex-col md:flex-row md:items-center gap-8">
+            <div className="p-5 sm:p-8 lg:p-10 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900/90 dark:to-indigo-950/40 border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-2xl mb-8 flex flex-col md:flex-row md:items-center gap-6 sm:gap-8">
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-4">
                   <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20">
@@ -466,11 +500,11 @@ export const DynamicCoursePageResolver: React.FC = () => {
               </div>
 
               {(courseInfo.image_url || courseInfo.image) && (
-                <div className="w-full md:w-72 lg:w-80 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700/70 bg-slate-100 dark:bg-slate-950 shadow-md dark:shadow-xl">
+                <div className="w-full md:w-72 lg:w-80 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700/70 bg-white dark:bg-slate-950 shadow-sm">
                   <img
                     src={courseInfo.image_url || getStImageUrl(courseInfo.image)}
                     alt={courseInfo.title}
-                    className="w-full h-48 object-cover"
+                    className="w-full aspect-video md:h-48 object-contain p-3"
                   />
                 </div>
               )}
@@ -478,118 +512,213 @@ export const DynamicCoursePageResolver: React.FC = () => {
 
             {/* Linked Video Lectures Section */}
             {linkedVideos.length > 0 && (
-              <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm dark:backdrop-blur mb-8">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <section className="mb-10">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-5">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <PlayCircle size={20} className="text-indigo-600 dark:text-indigo-400" />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                      <PlayCircle size={14} />
+                      <span>Video Walkthroughs</span>
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
                       Video Lectures ({linkedVideos.length})
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Watch hands-on video walkthroughs paired with this course&apos;s theory curriculum.
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                      Hands-on video lessons paired with this course&apos;s written curriculum.
                     </p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div
+                  className={`grid gap-5 ${
+                    linkedVideos.length === 1
+                      ? 'grid-cols-1 max-w-xl'
+                      : linkedVideos.length === 2
+                      ? 'grid-cols-1 md:grid-cols-2'
+                      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                  }`}
+                >
                   {linkedVideos.map((v, idx) => (
                     <Link
                       key={v.video_id}
                       to={`/videos/${slugifySeo(courseInfo?.title || courseSlug) || 'course'}/${slugifySeo(v.title) || v.video_id}`}
-                      className="group flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:shadow-md transition-all"
+                      className="group flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden shadow-sm hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500/60 transition-all duration-200"
                     >
-                      <div className="relative h-32 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div className="relative aspect-video bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         {getStImageUrl(v.image_url) ? (
                           <img
                             src={getStImageUrl(v.image_url)}
                             alt={v.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-500/20 to-purple-500/20">
-                            <PlayCircle size={36} className="text-indigo-500 dark:text-indigo-400 opacity-85" />
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-50 to-slate-100 dark:from-blue-950/40 dark:to-slate-900">
+                            <PlayCircle size={40} className="text-blue-600 dark:text-blue-400 opacity-85" />
                           </div>
                         )}
-                        <div className="absolute inset-0 bg-slate-950/25 group-hover:bg-slate-950/10 transition-colors flex items-center justify-center">
-                          <div className="w-10 h-10 rounded-full bg-indigo-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                            <PlayCircle size={22} />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/10 to-transparent opacity-80 group-hover:opacity-65 transition-opacity" />
+                        <span className="absolute top-3 left-3 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-950/75 text-white backdrop-blur-sm">
+                          Episode {idx + 1}
+                        </span>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-white/95 text-blue-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                            <PlayCircle size={26} />
                           </div>
                         </div>
                         {v.duration && (
-                          <span className="absolute bottom-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-950/80 text-white">
+                          <span className="absolute bottom-2.5 right-2.5 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-950/80 text-white">
                             {v.duration}
                           </span>
                         )}
                       </div>
-                      <div className="p-3.5 flex-1 flex flex-col justify-between">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 line-clamp-2">
-                          {idx + 1}. {v.title}
-                        </div>
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                        <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 line-clamp-2 leading-snug">
+                          {v.title}
+                        </h3>
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                           <span>{(v.views || 0).toLocaleString()} views</span>
-                          <span className="text-indigo-600 dark:text-indigo-400 font-semibold">Watch Video &rarr;</span>
+                          <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
+                            Watch Video <ArrowRight size={13} />
+                          </span>
                         </div>
                       </div>
                     </Link>
                   ))}
                 </div>
-              </div>
+              </section>
+            )}
+
+            {/* Hands-on Projects Section */}
+            {linkedProjects.length > 0 && (
+              <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-7 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                      <FolderGit2 size={14} />
+                      <span>Hands-On Projects</span>
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                      Real-World Projects ({linkedProjects.length})
+                    </h2>
+                    <p className="text-slate-600 dark:text-slate-400 text-sm mt-0.5">
+                      Build and submit practical projects connected to this course.
+                    </p>
+                  </div>
+                  <Link
+                    to="/projects"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    All Projects <ArrowRight size={13} />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {linkedProjects.map((pr: any) => (
+                    <Link
+                      key={pr.project_id}
+                      to={`/projects/${pr.slug || pr.project_id}`}
+                      className="group flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden shadow-sm hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500/60 transition-all duration-200"
+                    >
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                              {pr.category}
+                            </span>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
+                              {pr.difficulty}
+                            </span>
+                          </div>
+                          <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 line-clamp-2 leading-snug">
+                            {pr.title}
+                          </h3>
+                          {pr.short_description && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2">
+                              {pr.short_description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                          <span className={`font-semibold ${pr.is_free ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            {pr.is_free ? 'Free' : `₹${pr.price}`}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
+                            Open Project <ArrowRight size={13} />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
             )}
 
             {/* Syllabus Section */}
-            <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm dark:backdrop-blur">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+            <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-7 shadow-sm">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-5 pb-5 border-b border-slate-200 dark:border-slate-800">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <FolderTree size={20} className="text-indigo-600 dark:text-indigo-400" />
-                    Course Syllabus & Curriculum
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Click on any topic below to jump directly into the full lecture, code editor, and exercises.
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                      <FolderTree size={18} />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                      Course Syllabus &amp; Curriculum
+                    </h2>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {filteredTree.length} {filteredTree.length === 1 ? 'topic' : 'topics'}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+                    Select any lesson below to read the guide, explore code examples, and practice.
                   </p>
                 </div>
 
                 {/* Search topics */}
-                <div className="relative w-full sm:w-64">
-                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+                <div className="relative w-full sm:w-72">
+                  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                   <input
                     type="text"
-                    placeholder="Filter topics..."
+                    placeholder="Search syllabus topics..."
                     value={syllabusSearch}
                     onChange={e => setSyllabusSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-slate-200 outline-none focus:border-indigo-500"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-900 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
                   />
                 </div>
               </div>
 
-              {/* Tree Nodes List */}
+              {/* Clean Connected Curriculum List */}
               {filteredTree.length === 0 ? (
-                <div className="p-8 text-center text-slate-500 text-sm">
+                <div className="p-10 text-center text-slate-500 text-sm">
                   No syllabus topics found matching your search.
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden bg-white dark:bg-slate-950/40">
                   {filteredTree.map((item, idx) => (
-                    <div key={item.page_id} className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
+                    <div key={item.page_id}>
                       <Link
                         to={item.url_path}
-                        className="p-4 flex items-center justify-between hover:bg-indigo-50/60 dark:hover:bg-slate-900/80 transition-colors group"
+                        className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-blue-50/50 dark:hover:bg-slate-900/70 transition-colors group"
                       >
-                        <div className="flex items-center gap-3">
-                          <span className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 dark:bg-indigo-500/10 dark:border-indigo-500/20 dark:text-indigo-400 flex items-center justify-center font-mono font-bold text-xs">
-                            {idx + 1}
+                        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                          <span className="w-8 h-8 shrink-0 rounded-lg bg-blue-50 border border-blue-200/80 text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400 flex items-center justify-center font-semibold text-xs mt-0.5 sm:mt-0">
+                            {String(idx + 1).padStart(2, '0')}
                           </span>
-                          <div>
-                            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-semibold text-[15px] text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
                               {item.title}
                             </h3>
-                            <span className="text-[11px] font-mono text-slate-500">
-                              {item.url_path}
-                            </span>
+                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              <span>Lesson {idx + 1}</span>
+                              {item.children && item.children.length > 0 && (
+                                <>
+                                  <span>•</span>
+                                  <span>{item.children.length} sub-topics</span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium group-hover:translate-x-1 transition-transform flex items-center gap-1">
+                        <div className="flex items-center shrink-0 pl-11 sm:pl-0">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 group-hover:bg-blue-600 group-hover:text-white transition-colors whitespace-nowrap">
                             View Lecture <ArrowRight size={13} />
                           </span>
                         </div>
@@ -597,19 +726,19 @@ export const DynamicCoursePageResolver: React.FC = () => {
 
                       {/* Sub topics */}
                       {item.children && item.children.length > 0 && (
-                        <div className="pl-12 pr-4 pb-3 pt-1 border-t border-slate-200 dark:border-slate-900 bg-white/80 dark:bg-slate-950/40 space-y-2">
+                        <div className="pl-6 sm:pl-16 pr-3 sm:pr-5 pb-3 pt-1.5 border-t border-slate-100 dark:border-slate-800/60 bg-slate-50/70 dark:bg-slate-950/60 space-y-1">
                           {item.children.map((sub, sIdx) => (
                             <Link
                               key={sub.page_id}
                               to={sub.url_path}
-                              className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors group"
+                              className="flex items-center justify-between gap-2 py-2 px-3 rounded-lg hover:bg-white dark:hover:bg-slate-900 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors group"
                             >
-                              <div className="flex items-center gap-2">
-                                <FileText size={13} className="text-slate-400 dark:text-slate-600 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
-                                <span>{sub.title}</span>
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <FileText size={14} className="shrink-0 text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                                <span className="truncate font-medium">{sub.title}</span>
                               </div>
-                              <span className="text-[11px] font-mono text-slate-500">
-                                Lesson {idx + 1}.{sIdx + 1}
+                              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0">
+                                {idx + 1}.{sIdx + 1}
                               </span>
                             </Link>
                           ))}
@@ -619,7 +748,7 @@ export const DynamicCoursePageResolver: React.FC = () => {
                   ))}
                 </div>
               )}
-            </div>
+            </section>
           </div>
         </div>
       </Layout>
